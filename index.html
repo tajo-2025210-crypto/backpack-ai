@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>通学リュック最適化システム</title>
+  <!-- APIキー不要・ブラウザ単体で動作する無料OCRライブラリ（Tesseract.js） -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --take: #16a34a;
+      --leave: #ea580c;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); padding-bottom: 95px; }
+    h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; align-items: center; gap: 6px; }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .section-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+
+    /* カメラ・OCRエリア */
+    .cam-btn { width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 0.95rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .preview-wrap { margin-top: 10px; display: none; text-align: center; }
+    .preview-wrap img { max-width: 100%; max-height: 240px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: contain; }
+    .mode-tabs { display: flex; gap: 8px; margin-top: 10px; }
+    .mode-tab { flex: 1; padding: 9px 6px; font-size: 0.8rem; font-weight: 700; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; cursor: pointer; text-align: center; }
+    .mode-tab.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+    .mode-panel { margin-top: 8px; background: #f1f5f9; padding: 10px; border-radius: 8px; text-align: left; }
+    .btn-scan { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+    .btn-scan:disabled { background: #94a3b8; cursor: not-allowed; }
+    .status-msg { font-size: 0.8rem; margin-top: 8px; color: var(--primary); font-weight: 600; text-align: left; }
+    .ocr-raw { font-size: 0.72rem; color: var(--muted); margin-top: 4px; background: #fff; padding: 6px; border-radius: 6px; border: 1px solid #e2e8f0; display: none; word-break: break-all; }
+
+    /* 重量・時間割 */
+    .weight-row { display: flex; gap: 10px; }
+    .weight-box { flex: 1; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
+    .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+    .weight-box input { width: 100%; font-size: 1rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: right; }
+    .schedule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+
+    /* 本リスト */
+    .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+    .book-item:last-child { border-bottom: none; }
+    .book-info { display: flex; align-items: center; gap: 10px; }
+    .book-info input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
+    .book-name { font-size: 0.9rem; font-weight: 600; }
+    .book-meta { font-size: 0.75rem; color: var(--muted); }
+    .badge { font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px; }
+    .badge-sched { background: #dbeafe; color: #1d4ed8; }
+    .badge-warn { background: #fee2e2; color: #b91c1c; }
+
+    /* 結果・下部バー */
+    .calc-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 10; }
+    .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+    .result-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .total-weight { font-size: 1.25rem; font-weight: 800; }
+    .ok { color: var(--take); }
+    .over { color: var(--danger); }
+    .alert-box { background: #fef2f2; border: 1.5px solid #f87171; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; }
+    .res-group { margin-top: 10px; }
+    .res-label { font-size: 0.82rem; font-weight: 700; padding: 4px 8px; border-radius: 6px; display: inline-block; margin-bottom: 6px; }
+    .res-take { background: #dcfce7; color: #15803d; }
+    .res-leave { background: #ffedd5; color: #c2410c; }
+    .res-list { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
+    .btn-small { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <h1>🎒 通学リュック最適化システム</h1>
+
+  <!-- 0. 本棚カメラ撮影＆ブラウザ内蔵OCR -->
+  <div class="card">
+    <div class="section-title">📷 本棚スキャン（APIキー不要・スマホ完結）</div>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(event)" />
+    <button class="cam-btn" onclick="document.getElementById('cameraInput').click()">
+      📸 本棚の写真を撮る / 画像を選ぶ
+    </button>
+
+    <div class="preview-wrap" id="previewWrap">
+      <img id="shelfPreview" alt="本棚プレビュー" />
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tab_ocr" onclick="setMode('ocr')">自動文字認識 (OCR)</button>
+        <button class="mode-tab" id="tab_manual" onclick="setMode('manual')">写真見比べ手動</button>
+      </div>
+
+      <div class="mode-panel" id="panel_ocr">
+        <div style="font-size:0.75rem; color:#475569; margin-bottom:6px;">
+          背表紙の文字をスマホ内で読み取り、該当する本に自動チェックを入れます（初回のみ言語データ読込に数秒かかります）。
+        </div>
+        <button class="btn-scan" id="btnOcrRun" onclick="runBrowserOcr()">文字を読み取って自動チェックする</button>
+      </div>
+
+      <div class="mode-panel" id="panel_manual" style="display:none;">
+        <div style="font-size:0.78rem; color:#334155;">
+          上の写真を見ながら、下の「③ 本棚にある本」をタップしてチェックを入れてください。
+        </div>
+      </div>
+
+      <div class="status-msg" id="scanStatus"></div>
+      <div class="ocr-raw" id="ocrRawText"></div>
+    </div>
+  </div>
+
+  <!-- 1. 重量条件 -->
+  <div class="card">
+    <div class="section-title">① 重量設定 (g)</div>
+    <div class="weight-row">
+      <div class="weight-box">
+        <label>固定荷物 (タブレット等)</label>
+        <input type="number" id="fixedWeight" value="4100" step="50" onchange="saveState()" />
+      </div>
+      <div class="weight-box">
+        <label>リュック目標上限</label>
+        <input type="number" id="limitWeight" value="6500" step="50" onchange="saveState()" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 授業・必要科目選択 -->
+  <div class="card">
+    <div class="section-title">
+      <span>② 授業・必要科目（必須チェック）</span>
+      <button class="btn-small" onclick="clearSchedule()">リセット</button>
+    </div>
+    <div class="schedule-grid" id="scheduleGrid"></div>
+  </div>
+
+  <!-- 3. 本棚にある本チェック -->
+  <div class="card">
+    <div class="section-title">
+      <span>③ 今「本棚」にある本</span>
+      <div>
+        <button class="btn-small" onclick="toggleAllBooks(true)">全選択</button>
+        <button class="btn-small" onclick="toggleAllBooks(false)">全解除</button>
+      </div>
+    </div>
+    <div id="bookList"></div>
+  </div>
+
+  <!-- 4. 最適化結果 -->
+  <div class="card" id="resultCard" style="display:none;">
+    <div class="result-header">
+      <span style="font-weight:700;">📊 持ち物最適化＆忘れ物判定</span>
+      <span class="total-weight" id="totalWeightText"></span>
+    </div>
+    <div id="forgetAlert"></div>
+    <div class="res-group">
+      <div class="res-label res-take">✅ リュックに入れる本 (TAKE)</div>
+      <ul class="res-list" id="takeList"></ul>
+    </div>
+    <div class="res-group">
+      <div class="res-label res-leave">🏫 棚に置いておく本 (LEAVE)</div>
+      <ul class="res-list" id="leaveList"></ul>
+    </div>
+  </div>
+
+  <div class="calc-bar">
+    <button class="btn-primary" onclick="optimize()">忘れ物チェック＆最適計算する</button>
+  </div>
+
+  <script>
+    // 明日実測したら、ここの weight(重さg) と baseVal(基本価値) を書き換えるだけでOK！
+    const BOOKS = [
+      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 30, subject: "数学C", keywords: ["数学C", "数学c", "数C", "math"] },
+      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 40, subject: "数学C", keywords: ["チャート", "chart"] },
+      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 25, subject: "数学C", keywords: ["チャート", "解答"] },
+      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 35, subject: "数学C", keywords: ["サクシード", "succeed"] },
+      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 20, subject: "数学C", keywords: ["サクシード", "解答"] },
+      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 30, subject: "物理", keywords: ["物理", "physics"] },
+      { id: "textbook-science", name: "理科 教科書", weight: 400, baseVal: 30, subject: "理科", keywords: ["理科", "化学", "生物", "science"] },
+      { id: "workbook-science", name: "理科 問題集", weight: 310, baseVal: 25, subject: "理科", keywords: ["問題集", "セミナー", "リード"] },
+      { id: "workbook-scienceanswer", name: "理科 問題集 解答", weight: 190, baseVal: 15, subject: "理科", keywords: ["解答"] },
+      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文", keywords: ["論理", "国語"] },
+      { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文", keywords: ["現代文", "単語", "キーワード"] },
+      { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文", keywords: ["漢字"] },
+      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "古典", keywords: ["古典", "探究", "漢文"] },
+      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "古典", keywords: ["漢文", "句形", "句法"] },
+      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古典", keywords: ["古典文法", "文法"] },
+      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古典", keywords: ["古文単語", "古文"] },
+      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語", keywords: ["vintage", "ヴィンテージ", "英語"] }
+    ];
+
+    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古典", "英語"];
+    let currentImageDataUrl = null;
+
+    let state = JSON.parse(localStorage.getItem("backpack_opt_v3")) || {
+      fixedWeight: 4100,
+      limitWeight: 6500,
+      selectedSubjects: ["数学C", "物理", "現代文", "英語"],
+      inShelf: BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
+      mode: "ocr"
+    };
+
+    function saveState() {
+      state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
+      state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
+      localStorage.setItem("backpack_opt_v3", JSON.stringify(state));
+    }
+
+    function setMode(m) {
+      state.mode = m;
+      saveState();
+      document.getElementById("tab_ocr").classList.toggle("active", m === "ocr");
+      document.getElementById("tab_manual").classList.toggle("active", m === "manual");
+      document.getElementById("panel_ocr").style.display = (m === "ocr") ? "block" : "none";
+      document.getElementById("panel_manual").style.display = (m === "manual") ? "block" : "none";
+    }
+
+    function handleImage(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        currentImageDataUrl = ev.target.result;
+        document.getElementById("shelfPreview").src = currentImageDataUrl;
+        document.getElementById("previewWrap").style.display = "block";
+        document.getElementById("scanStatus").textContent = "写真を読み込みました。「文字を読み取って自動チェックする」を押すか、写真を見ながらチェックしてください。";
+        document.getElementById("ocrRawText").style.display = "none";
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // APIキー不要のブラウザ内OCR（Tesseract.js）
+    async function runBrowserOcr() {
+      if (!currentImageDataUrl) return alert("先に本棚の写真を撮影してください");
+      const btn = document.getElementById("btnOcrRun");
+      const statusEl = document.getElementById("scanStatus");
+      const rawEl = document.getElementById("ocrRawText");
+
+      btn.disabled = true;
+      statusEl.textContent = "ブラウザ内で文字を解析中（10〜20秒ほどかかります）...";
+
+      try {
+        const result = await Tesseract.recognize(currentImageDataUrl, "jpn+eng", {
+          logger: m => {
+            if (m.status === "recognizing text") {
+              statusEl.textContent = `文字認識中... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const text = (result.data.text || "").toLowerCase().replace(/\s+/g, "");
+        let matchedCount = 0;
+
+        BOOKS.forEach(b => {
+          const hit = b.keywords.some(kw => text.includes(kw.toLowerCase()));
+          state.inShelf[b.id] = hit;
+          if (hit) matchedCount++;
+        });
+
+        saveState();
+        render();
+
+        statusEl.textContent = `✅ OCR完了！ ${matchedCount} 冊に自動チェックを入れました（写真と見比べて不足があればタップで調整してください）。`;
+        rawEl.style.display = "block";
+        rawEl.textContent = "読み取った文字: " + (result.data.text.trim().replace(/\n+/g, " / ") || "（文字が検出されませんでした）");
+      } catch (err) {
+        statusEl.textContent = "❌ 文字認識中にエラーが起きました。「写真見比べ手動」でチェックしてください。";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function render() {
+      document.getElementById("fixedWeight").value = state.fixedWeight;
+      document.getElementById("limitWeight").value = state.limitWeight;
+      setMode(state.mode || "ocr");
+
+      const sg = document.getElementById("scheduleGrid");
+      sg.innerHTML = "";
+      SUBJECTS.forEach(sub => {
+        const active = state.selectedSubjects.includes(sub);
+        const btn = document.createElement("button");
+        btn.className = "chip" + (active ? " active" : "");
+        btn.innerHTML = `<span>${sub}</span><span>${active ? "✓" : ""}</span>`;
+        btn.onclick = () => {
+          if (active) state.selectedSubjects = state.selectedSubjects.filter(s => s !== sub);
+          else state.selectedSubjects.push(sub);
+          saveState();
+          render();
+        };
+        sg.appendChild(btn);
+      });
+
+      const bl = document.getElementById("bookList");
+      bl.innerHTML = "";
+      BOOKS.forEach(b => {
+        const checked = !!state.inShelf[b.id];
+        const isSched = state.selectedSubjects.includes(b.subject);
+        const warnBadge = (checked && isSched) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
+        const schedBadge = isSched ? '<span class="badge badge-sched">授業あり</span>' : '';
+        const row = document.createElement("div");
+        row.className = "book-item";
+        row.innerHTML = `
+          <div class="book-info">
+            <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
+            <label for="chk_${b.id}">
+              <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
+              <div class="book-meta">${b.weight}g / 基本価値 ${b.baseVal}</div>
+            </label>
+          </div>
+        `;
+        bl.appendChild(row);
+      });
+    }
+
+    function toggleBook(id, val) {
+      state.inShelf[id] = val;
+      saveState();
+      render();
+    }
+
+    function toggleAllBooks(val) {
+      BOOKS.forEach(b => state.inShelf[b.id] = val);
+      saveState();
+      render();
+    }
+
+    function clearSchedule() {
+      state.selectedSubjects = [];
+      saveState();
+      render();
+    }
+
+    // 0-1ナップザック問題（動的計画法）
+    function optimize() {
+      saveState();
+      const capacity = Math.max(0, state.limitWeight - state.fixedWeight);
+      const inShelfBooks = BOOKS.filter(b => state.inShelf[b.id]);
+
+      const candidates = inShelfBooks.map(b => {
+        const isMust = state.selectedSubjects.includes(b.subject);
+        return {
+          ...b,
+          isMust,
+          value: b.baseVal + (isMust ? 500 : 0)
+        };
+      });
+
+      const n = candidates.length;
+      const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
+
+      for (let i = 0; i < n; i++) {
+        for (let w = 0; w <= capacity; w++) {
+          if (w >= candidates[i].weight) {
+            dp[i + 1][w] = Math.max(dp[i][w], dp[i][w - candidates[i].weight] + candidates[i].value);
+          } else {
+            dp[i + 1][w] = dp[i][w];
+          }
+        }
+      }
+
+      let w = capacity;
+      const take = [];
+      const leave = [];
+      for (let i = n - 1; i >= 0; i--) {
+        if (dp[i + 1][w] !== dp[i][w]) {
+          take.unshift(candidates[i]);
+          w -= candidates[i].weight;
+        } else {
+          leave.unshift(candidates[i]);
+        }
+      }
+
+      const missedMustBooks = leave.filter(b => b.isMust);
+      const alertEl = document.getElementById("forgetAlert");
+      if (missedMustBooks.length > 0) {
+        const names = missedMustBooks.map(b => b.name).join("、");
+        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業で使う場合は必ずリュックに入れてください！</div>`;
+      } else {
+        alertEl.innerHTML = "";
+      }
+
+      const booksWeight = take.reduce((sum, b) => sum + b.weight, 0);
+      const totalWeight = state.fixedWeight + booksWeight;
+
+      const totalEl = document.getElementById("totalWeightText");
+      totalEl.textContent = `${totalWeight}g / ${state.limitWeight}g`;
+      totalEl.className = "total-weight " + (totalWeight <= state.limitWeight ? "ok" : "over");
+
+      document.getElementById("takeList").innerHTML = take.length
+        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g) ${b.isMust ? '<span class="badge badge-warn">授業必須</span>' : ''}</li>`).join("")
+        : "<li>リュックに入れる本はありません</li>";
+
+      document.getElementById("leaveList").innerHTML = leave.length
+        ? leave.map(b => `<li>${b.name} (${b.weight}g)</li>`).join("")
+        : "<li>棚に置いておく本はありません</li>";
+
+      const resCard = document.getElementById("resultCard");
+      resCard.style.display = "block";
+      resCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    render();
+  </script>
+</body>
+</html>
