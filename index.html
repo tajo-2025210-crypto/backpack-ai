@@ -28,8 +28,10 @@
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
     .weight-box input { width: 100%; font-size: 1rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: right; }
     .schedule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+    .chip-both { grid-column: span 2; background: #f8fafc; }
+    .chip-both.active { border-color: #7c3aed; background: #f5f3ff; color: #6d28d9; }
 
     /* 本リスト・編集UI */
     .subject-group-header { font-size: 0.76rem; font-weight: 700; color: #475569; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; margin: 10px 0 4px; }
@@ -127,7 +129,8 @@
           <option value="物理">物理</option>
           <option value="理科">理科</option>
           <option value="現代文">現代文</option>
-          <option value="古典">古典</option>
+          <option value="古文">古文</option>
+          <option value="漢文">漢文</option>
           <option value="英語">英語</option>
           <option value="その他">その他</option>
         </select>
@@ -177,17 +180,18 @@
       { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文" },
       { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文" },
       { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文" },
-      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "古典" },
-      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "古典" },
-      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古典" },
-      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古典" },
+      { id: "kotentankyu.kobun", name: "古典探究 古文", weight: 320, baseVal: 30, subject: "古文" },
+      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古文" },
+      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古文" },
+      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "漢文" },
+      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文" },
       { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語" }
     ];
 
-    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古典", "英語"];
+    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古文", "漢文", "英語"];
     let isEditMode = false;
 
-    let state = JSON.parse(localStorage.getItem("backpack_manual_v1")) || {
+    let state = JSON.parse(localStorage.getItem("backpack_manual_v3")) || {
       fixedWeight: 4100,
       limitWeight: 6500,
       selectedSubjects: ["数学C", "物理", "現代文", "英語"],
@@ -212,7 +216,7 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_manual_v1", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v3", JSON.stringify(state));
     }
 
     function toggleEditMode() {
@@ -287,6 +291,22 @@
         };
         sg.appendChild(btn);
       });
+
+      const bothActive = state.selectedSubjects.includes("古文") && state.selectedSubjects.includes("漢文");
+      const bothBtn = document.createElement("button");
+      bothBtn.className = "chip chip-both" + (bothActive ? " active" : "");
+      bothBtn.innerHTML = `<span>古文・漢文（両方）</span><span>${bothActive ? "✓" : ""}</span>`;
+      bothBtn.onclick = () => {
+        if (bothActive) {
+          state.selectedSubjects = state.selectedSubjects.filter(s => s !== "古文" && s !== "漢文");
+        } else {
+          if (!state.selectedSubjects.includes("古文")) state.selectedSubjects.push("古文");
+          if (!state.selectedSubjects.includes("漢文")) state.selectedSubjects.push("漢文");
+        }
+        saveState();
+        render();
+      };
+      sg.appendChild(bothBtn);
 
       const bl = document.getElementById("bookList");
       bl.innerHTML = "";
