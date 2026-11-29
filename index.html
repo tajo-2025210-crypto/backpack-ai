@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>通学リュック最適化システム</title>
-  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
   <style>
     :root {
       --primary: #2563eb;
@@ -23,17 +22,7 @@
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .section-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 
-    .cam-btn { width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 0.95rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
-    .preview-wrap { margin-top: 10px; display: none; text-align: center; }
-    #resultCanvas { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #000; }
-    .conf-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; color: #334155; margin: 8px 0; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
-    .conf-row input[type="range"] { width: 120px; accent-color: var(--primary); }
-    .btn-scan { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 11px; font-size: 0.9rem; font-weight: 700; cursor: pointer; margin-top: 4px; }
-    .btn-scan:disabled { background: #94a3b8; cursor: not-allowed; }
-    .status-msg { font-size: 0.8rem; margin-top: 8px; color: var(--primary); font-weight: 600; text-align: left; line-height: 1.4; }
-    .det-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-    .det-tag { font-size: 0.72rem; background: #dcfce7; color: #15803d; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
-
+    /* 重量・時間割 */
     .weight-row { display: flex; gap: 10px; }
     .weight-box { flex: 1; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
@@ -42,24 +31,33 @@
     .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
 
+    /* 本リスト・編集UI */
+    .subject-group-header { font-size: 0.76rem; font-weight: 700; color: #475569; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; margin: 10px 0 4px; }
+    .subject-group-header:first-child { margin-top: 0; }
     .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
     .book-item:last-child { border-bottom: none; }
-    .book-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-    .book-info input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
-    .book-name { font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+    .book-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+    .book-info input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
+    .book-name { font-size: 0.9rem; font-weight: 600; line-height: 1.3; }
     .book-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
     .badge { font-size: 0.66rem; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 4px; display: inline-block; }
     .badge-sched { background: #dbeafe; color: #1d4ed8; }
     .badge-warn { background: #fee2e2; color: #b91c1c; }
 
-    .star-btn { padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.72rem; font-weight: 700; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+    .star-btn { padding: 6px 9px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.74rem; font-weight: 700; color: var(--muted); cursor: pointer; flex-shrink: 0; }
     .star-btn.active { border-color: var(--star); background: #fefce8; color: #a16207; }
 
     .edit-inputs { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .edit-inputs label { font-size: 0.68rem; color: var(--muted); display: flex; flex-direction: column; align-items: flex-end; }
-    .edit-inputs input { width: 62px; padding: 4px; font-size: 0.82rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
-    .edit-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; }
+    .edit-inputs input { width: 58px; padding: 4px; font-size: 0.82rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
+    .btn-del { padding: 4px 7px; border-radius: 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #dc2626; font-size: 0.72rem; font-weight: 700; cursor: pointer; margin-top: 12px; }
 
+    .edit-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; }
+    .add-book-box { background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; padding: 10px; margin-top: 10px; display: none; }
+    .add-book-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .add-book-row input, .add-book-row select { padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.82rem; }
+
+    /* 結果・下部バー */
     .calc-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 10; }
     .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; }
     .result-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -81,25 +79,7 @@
 
   <h1>🎒 通学リュック最適化システム</h1>
 
-  <div class="card">
-    <div class="section-title">📷 本棚AIスキャン（自作YOLOv8モデル）</div>
-    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(event)" />
-    <button class="cam-btn" onclick="document.getElementById('cameraInput').click()">
-      📸 本棚の写真を撮る / 画像を選ぶ
-    </button>
-
-    <div class="preview-wrap" id="previewWrap">
-      <canvas id="resultCanvas"></canvas>
-      <div class="conf-row">
-        <span>検出のしきい値: <b id="confValText">35%</b></span>
-        <input type="range" id="confSlider" min="15" max="80" value="35" oninput="document.getElementById('confValText').textContent=this.value+'%'; if(lastDetections.length) drawBoxesAndApply();" />
-      </div>
-      <button class="btn-scan" id="btnYoloRun" onclick="runYoloOnnx()">🤖 自作YOLOv8で背表紙を検出する</button>
-      <div class="status-msg" id="scanStatus"></div>
-      <div class="det-tags" id="detTags"></div>
-    </div>
-  </div>
-
+  <!-- 1. 重量条件 -->
   <div class="card">
     <div class="section-title">① 重量設定 (g)</div>
     <div class="weight-row">
@@ -114,30 +94,54 @@
     </div>
   </div>
 
+  <!-- 2. 授業・必要科目選択 -->
   <div class="card">
     <div class="section-title">
-      <span>② 授業・必要科目（必須チェック）</span>
+      <span>② 明日の授業・必要科目</span>
       <button class="btn-small" onclick="clearSchedule()">リセット</button>
     </div>
     <div class="schedule-grid" id="scheduleGrid"></div>
   </div>
 
+  <!-- 3. 本棚にある本チェック＆重さ・価値編集 -->
   <div class="card">
     <div class="section-title">
-      <span>③ 今「本棚」にある本</span>
+      <span>③ 今「本棚」にある本をチェック</span>
       <div style="display:flex; gap:4px;">
-        <button class="btn-small btn-edit-toggle" id="btnEditToggle" onclick="toggleEditMode()">重さ・価値を編集</button>
+        <button class="btn-small btn-edit-toggle" id="btnEditToggle" onclick="toggleEditMode()">重さ・追加編集</button>
         <button class="btn-small" onclick="toggleAllBooks(true)">全選択</button>
         <button class="btn-small" onclick="toggleAllBooks(false)">全解除</button>
       </div>
     </div>
+
     <div class="edit-banner" id="editBanner">
-      <span>✏️ 実測した重さ(g)と価値を入力すると自動保存されます</span>
+      <span>✏️ 実測グラム数・価値の編集や本の追加ができます</span>
       <button class="btn-small" onclick="resetBookSpecs()">初期値に戻す</button>
     </div>
+
+    <div class="add-book-box" id="addBookBox">
+      <div style="font-size:0.78rem; font-weight:700; color:#334155;">＋ 新しい本・教材を追加</div>
+      <div class="add-book-row">
+        <select id="newBookSubject">
+          <option value="数学C">数学C</option>
+          <option value="物理">物理</option>
+          <option value="理科">理科</option>
+          <option value="現代文">現代文</option>
+          <option value="古典">古典</option>
+          <option value="英語">英語</option>
+          <option value="その他">その他</option>
+        </select>
+        <input type="text" id="newBookName" placeholder="本の名前 (例: 物理重要問題集)" style="flex:1; min-width:140px;" />
+        <input type="number" id="newBookWeight" placeholder="重さ(g)" value="300" style="width:75px;" />
+        <input type="number" id="newBookVal" placeholder="価値" value="30" style="width:65px;" />
+        <button class="btn-small" style="background:var(--primary); color:#fff; border-color:var(--primary);" onclick="addCustomBook()">追加</button>
+      </div>
+    </div>
+
     <div id="bookList"></div>
   </div>
 
+  <!-- 4. 最適化結果 -->
   <div class="card" id="resultCard" style="display:none;">
     <div class="result-header">
       <span style="font-weight:700;">📊 持ち物最適化＆忘れ物判定</span>
@@ -160,27 +164,7 @@
   </div>
 
   <script>
-    const YOLO_CLASSES = [
-      "Vintage",
-      "Vocabulary of Classical Japanese",
-      "chart-mathC",
-      "chart-mathCanswer",
-      "classical grammar",
-      "kanbun grammar",
-      "kanji",
-      "kotentankyu.kanbun",
-      "modern vocabulary",
-      "physics",
-      "ronrikokugo",
-      "succeed.mathC",
-      "succeed.mathC answer",
-      "textbook-mathc",
-      "textbook-science",
-      "workbook-science",
-      "workbook-scienceanswer"
-    ];
-
-    const DEFAULT_BOOKS = [
+    const INITIAL_BOOKS = [
       { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 30, subject: "数学C" },
       { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 40, subject: "数学C" },
       { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 25, subject: "数学C" },
@@ -200,22 +184,22 @@
       { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語" }
     ];
 
-    const BOOK_NAME_MAP = DEFAULT_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: b.name }), {});
     const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古典", "英語"];
-
-    let loadedImage = null;
-    let ortSession = null;
-    let lastDetections = [];
     let isEditMode = false;
 
-    let state = JSON.parse(localStorage.getItem("backpack_opt_v5")) || {
+    let state = JSON.parse(localStorage.getItem("backpack_manual_v1")) || {
       fixedWeight: 4100,
       limitWeight: 6500,
       selectedSubjects: ["数学C", "物理", "現代文", "英語"],
-      inShelf: DEFAULT_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
+      inShelf: INITIAL_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
       homeworkBooks: {},
-      customSpecs: {}
+      customSpecs: {},
+      addedBooks: []
     };
+
+    function getAllBooks() {
+      return [...INITIAL_BOOKS, ...(state.addedBooks || [])];
+    }
 
     function getBookSpec(b) {
       const custom = state.customSpecs?.[b.id] || {};
@@ -228,14 +212,15 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_opt_v5", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v1", JSON.stringify(state));
     }
 
     function toggleEditMode() {
       isEditMode = !isEditMode;
       document.getElementById("btnEditToggle").classList.toggle("active", isEditMode);
-      document.getElementById("btnEditToggle").textContent = isEditMode ? "編集を完了" : "重さ・価値を編集";
+      document.getElementById("btnEditToggle").textContent = isEditMode ? "編集を完了" : "重さ・追加編集";
       document.getElementById("editBanner").style.display = isEditMode ? "flex" : "none";
+      document.getElementById("addBookBox").style.display = isEditMode ? "block" : "none";
       render();
     }
 
@@ -244,6 +229,29 @@
       if (!state.customSpecs[id]) state.customSpecs[id] = {};
       state.customSpecs[id][field] = Math.max(0, parseInt(val) || 0);
       saveState();
+    }
+
+    function addCustomBook() {
+      const subject = document.getElementById("newBookSubject").value;
+      const name = document.getElementById("newBookName").value.trim();
+      const weight = Math.max(0, parseInt(document.getElementById("newBookWeight").value) || 0);
+      const baseVal = Math.max(0, parseInt(document.getElementById("newBookVal").value) || 30);
+      if (!name) return alert("本の名前を入力してください");
+
+      const id = "custom_" + Date.now();
+      if (!state.addedBooks) state.addedBooks = [];
+      state.addedBooks.push({ id, name, weight, baseVal, subject, isCustom: true });
+      state.inShelf[id] = true;
+      document.getElementById("newBookName").value = "";
+      saveState();
+      render();
+    }
+
+    function deleteCustomBook(id) {
+      state.addedBooks = (state.addedBooks || []).filter(b => b.id !== id);
+      delete state.inShelf[id];
+      saveState();
+      render();
     }
 
     function resetBookSpecs() {
@@ -258,146 +266,6 @@
       state.homeworkBooks[id] = !state.homeworkBooks[id];
       saveState();
       render();
-    }
-
-    function handleImage(e) {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          loadedImage = img;
-          lastDetections = [];
-          const canvas = document.getElementById("resultCanvas");
-          canvas.width = img.width;
-          canvas.height = img.height;
-          canvas.getContext("2d").drawImage(img, 0, 0);
-          document.getElementById("previewWrap").style.display = "block";
-          document.getElementById("scanStatus").textContent = "写真を読み込みました。「自作YOLOv8で背表紙を検出する」を押してください。";
-          document.getElementById("detTags").innerHTML = "";
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    async function runYoloOnnx() {
-      if (!loadedImage) return alert("先に本棚の写真を撮影してください");
-      const btn = document.getElementById("btnYoloRun");
-      const statusEl = document.getElementById("scanStatus");
-      btn.disabled = true;
-
-      try {
-        if (!ortSession) {
-          statusEl.textContent = "⏳ 自作AIモデル (best.onnx) を読み込み中...";
-          ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/";
-          ortSession = await ort.InferenceSession.create("./best.onnx", { executionProviders: ["wasm"] });
-        }
-
-        statusEl.textContent = "🔍 背表紙を解析してバウンディングボックスを検出中...";
-        const inputSize = 640;
-
-        const scale = Math.min(inputSize / loadedImage.width, inputSize / loadedImage.height);
-        const nw = Math.round(loadedImage.width * scale);
-        const nh = Math.round(loadedImage.height * scale);
-        const padX = Math.floor((inputSize - nw) / 2);
-        const padY = Math.floor((inputSize - nh) / 2);
-
-        const offCanvas = document.createElement("canvas");
-        offCanvas.width = inputSize;
-        offCanvas.height = inputSize;
-        const offCtx = offCanvas.getContext("2d");
-        offCtx.fillStyle = "rgb(114, 114, 114)";
-        offCtx.fillRect(0, 0, inputSize, inputSize);
-        offCtx.drawImage(loadedImage, padX, padY, nw, nh);
-
-        const imgData = offCtx.getImageData(0, 0, inputSize, inputSize).data;
-        const floatData = new Float32Array(3 * inputSize * inputSize);
-        for (let i = 0; i < inputSize * inputSize; i++) {
-          floatData[i] = imgData[i * 4] / 255.0;
-          floatData[inputSize * inputSize + i] = imgData[i * 4 + 1] / 255.0;
-          floatData[2 * inputSize * inputSize + i] = imgData[i * 4 + 2] / 255.0;
-        }
-
-        const tensor = new ort.Tensor("float32", floatData, [1, 3, inputSize, inputSize]);
-        const feeds = { [ortSession.inputNames[0]]: tensor };
-        const results = await ortSession.run(feeds);
-        const output = results[ortSession.outputNames[0]];
-        const data = output.data;
-        const dims = output.dims;
-
-        lastDetections = [];
-        if (dims.length === 3 && dims[2] === 6) {
-          const numDets = dims[1];
-          for (let i = 0; i < numDets; i++) {
-            const offset = i * 6;
-            const score = data[offset + 4];
-            if (score < 0.1) continue;
-            const x1 = (data[offset] - padX) / scale;
-            const y1 = (data[offset + 1] - padY) / scale;
-            const x2 = (data[offset + 2] - padX) / scale;
-            const y2 = (data[offset + 3] - padY) / scale;
-            const clsId = Math.round(data[offset + 5]);
-            const labelId = YOLO_CLASSES[clsId] || `class_${clsId}`;
-            lastDetections.push({ x1, y1, x2, y2, score, labelId });
-          }
-        }
-
-        drawBoxesAndApply();
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = "❌ エラー: best.onnx が同じフォルダにあるか確認してください（GitHub Pages等のHTTPS環境で動作します）。";
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    function drawBoxesAndApply() {
-      if (!loadedImage) return;
-      const confThresh = parseInt(document.getElementById("confSlider").value) / 100;
-      const canvas = document.getElementById("resultCanvas");
-      const ctx = canvas.getContext("2d");
-      canvas.width = loadedImage.width;
-      canvas.height = loadedImage.height;
-      ctx.drawImage(loadedImage, 0, 0);
-
-      DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = false);
-
-      const valid = lastDetections.filter(d => d.score >= confThresh);
-      const lineWidth = Math.max(3, Math.round(canvas.width / 220));
-      const fontSize = Math.max(16, Math.round(canvas.width / 42));
-      ctx.font = `bold ${fontSize}px sans-serif`;
-
-      const detectedNames = new Set();
-
-      valid.forEach(d => {
-        if (state.inShelf.hasOwnProperty(d.labelId)) {
-          state.inShelf[d.labelId] = true;
-        }
-        const jpName = BOOK_NAME_MAP[d.labelId] || d.labelId;
-        detectedNames.add(`${jpName} (${Math.round(d.score * 100)}%)`);
-
-        ctx.strokeStyle = "#22c55e";
-        ctx.lineWidth = lineWidth;
-        ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);
-
-        const text = `${jpName} ${Math.round(d.score * 100)}%`;
-        const textWidth = ctx.measureText(text).width;
-        const labelY = Math.max(fontSize + 6, d.y1);
-        ctx.fillStyle = "#16a34a";
-        ctx.fillRect(d.x1, labelY - fontSize - 6, textWidth + 10, fontSize + 8);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(text, d.x1 + 5, labelY - 4);
-      });
-
-      saveState();
-      render();
-
-      const statusEl = document.getElementById("scanStatus");
-      statusEl.textContent = `✅ 検出完了！ ${valid.length} 箇所のバウンディングボックスを描画し、リストに自動チェックを入れました。`;
-      document.getElementById("detTags").innerHTML = Array.from(detectedNames)
-        .map(n => `<span class="det-tag">${n}</span>`).join("");
     }
 
     function render() {
@@ -422,35 +290,49 @@
 
       const bl = document.getElementById("bookList");
       bl.innerHTML = "";
-      DEFAULT_BOOKS.forEach(b => {
-        const spec = getBookSpec(b);
-        const checked = !!state.inShelf[b.id];
-        const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
-        const isSched = state.selectedSubjects.includes(b.subject);
-        const warnBadge = (checked && isSched) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
-        const schedBadge = isSched ? '<span class="badge badge-sched">授業あり</span>' : '';
+      const allBooks = getAllBooks();
+      const groupOrder = [...SUBJECTS, "その他"];
 
-        const row = document.createElement("div");
-        row.className = "book-item";
+      groupOrder.forEach(subj => {
+        const booksInSubj = allBooks.filter(b => b.subject === subj);
+        if (booksInSubj.length === 0) return;
 
-        const rightControl = isEditMode
-          ? `<div class="edit-inputs">
-               <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
-               <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
-             </div>`
-          : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>`;
+        const header = document.createElement("div");
+        header.className = "subject-group-header";
+        header.textContent = subj;
+        bl.appendChild(header);
 
-        row.innerHTML = `
-          <div class="book-info">
-            <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
-            <label for="chk_${b.id}">
-              <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
-              <div class="book-meta">${spec.weight}g / 基本価値 ${spec.baseVal}</div>
+        booksInSubj.forEach(b => {
+          const spec = getBookSpec(b);
+          const checked = !!state.inShelf[b.id];
+          const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
+          const isSched = state.selectedSubjects.includes(b.subject);
+          const warnBadge = (checked && isSched) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
+          const schedBadge = isSched ? '<span class="badge badge-sched">授業あり</span>' : '';
+
+          const row = document.createElement("div");
+          row.className = "book-item";
+
+          const rightControl = isEditMode
+            ? `<div class="edit-inputs">
+                 <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
+                 <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
+                 ${b.isCustom ? `<button class="btn-del" onclick="deleteCustomBook('${b.id}')">削除</button>` : ''}
+               </div>`
+            : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>`;
+
+          row.innerHTML = `
+            <label class="book-info" for="chk_${b.id}">
+              <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
+              <div>
+                <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
+                <div class="book-meta">${spec.weight}g / 基本価値 ${spec.baseVal}</div>
+              </div>
             </label>
-          </div>
-          ${rightControl}
-        `;
-        bl.appendChild(row);
+            ${rightControl}
+          `;
+          bl.appendChild(row);
+        });
       });
     }
 
@@ -461,7 +343,7 @@
     }
 
     function toggleAllBooks(val) {
-      DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = val);
+      getAllBooks().forEach(b => state.inShelf[b.id] = val);
       saveState();
       render();
     }
@@ -475,7 +357,7 @@
     function optimize() {
       saveState();
       const capacity = Math.max(0, state.limitWeight - state.fixedWeight);
-      const inShelfBooks = DEFAULT_BOOKS.filter(b => state.inShelf[b.id]);
+      const inShelfBooks = getAllBooks().filter(b => state.inShelf[b.id]);
 
       const candidates = inShelfBooks.map(b => {
         const spec = getBookSpec(b);
