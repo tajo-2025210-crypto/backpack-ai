@@ -27,9 +27,20 @@
     .weight-box { flex: 1; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
     .weight-box input { width: 100%; font-size: 1rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: right; }
+
+    /* 曜日バー */
+    .day-bar { display: flex; gap: 4px; margin-bottom: 8px; }
+    .day-btn { flex: 1; padding: 7px 0; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-size: 0.82rem; font-weight: 700; color: #475569; cursor: pointer; text-align: center; }
+    .day-btn.active { border-color: #0f172a; background: #0f172a; color: #fff; }
+    .day-btn.edit-target { border-color: #d97706; background: #fef3c7; color: #92400e; }
+
+    .timetable-banner { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; gap: 6px; }
+    .modified-note { font-size: 0.74rem; color: #d97706; font-weight: 700; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; background: #fffbeb; padding: 5px 8px; border-radius: 6px; border: 1px solid #fde68a; }
+
     .schedule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left; line-height: 1.2; gap: 4px; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+    .chip.edit-active { border-color: #d97706; background: #fffbeb; color: #b45309; }
     .chip-both { grid-column: span 2; background: #f8fafc; }
     .chip-both.active { border-color: #7c3aed; background: #f5f3ff; color: #6d28d9; }
     .chip-del { font-size: 0.75rem; color: #94a3b8; padding: 0 4px; border-radius: 4px; font-weight: 700; }
@@ -80,6 +91,7 @@
     .res-list { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
     .btn-small { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
     .btn-active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-warn-active { background: #d97706; color: #fff; border-color: #d97706; }
   </style>
 </head>
 <body>
@@ -101,14 +113,30 @@
     </div>
   </div>
 
-  <!-- 2. 授業・必要科目選択 -->
+  <!-- 2. 授業・必要科目選択（曜日プリセット併用＋時間割変更対応） -->
   <div class="card">
     <div class="section-title">
       <span>② 明日の授業・必要科目</span>
-      <div style="display:flex; gap:4px;">
+      <div style="display:flex; gap:4px; flex-wrap:wrap;">
+        <button class="btn-small" id="btnTimetableEdit" onclick="toggleTimetableEdit()">時間割を登録</button>
         <button class="btn-small" id="btnAddSubjectToggle" onclick="toggleAddSubjectBox()">＋ 科目追加</button>
-        <button class="btn-small" onclick="clearSchedule()">リセット</button>
+        <button class="btn-small" onclick="clearSchedule()">全解除</button>
       </div>
+    </div>
+
+    <!-- 曜日プリセット選択バー -->
+    <div class="day-bar" id="dayBar"></div>
+
+    <!-- 時間割登録モード中の案内 -->
+    <div class="timetable-banner" id="timetableBanner">
+      <span id="timetableBannerText">📅 曜日を選んで基本時間割を登録してください</span>
+      <button class="btn-small btn-warn-active" onclick="toggleTimetableEdit()">登録完了</button>
+    </div>
+
+    <!-- 時間割変更中（手動上書き中）の通知＆復元ボタン -->
+    <div class="modified-note" id="modifiedNote">
+      <span id="modifiedNoteText">⚡ 時間割変更中（基本時間割は保持されています）</span>
+      <button class="btn-small" onclick="restoreDayPreset()">基本に戻す</button>
     </div>
 
     <div class="add-subject-box" id="addSubjectBox">
@@ -205,19 +233,45 @@
       "論理・表現"
     ];
 
+    const DAYS = ["月", "火", "水", "木", "金", "土"];
+
+    function getTomorrowDayLabel() {
+      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const map = ["月", "月", "火", "水", "木", "金", "土"]; // 日曜の翌日は月曜
+      return map[tomorrow.getDay()];
+    }
+
     let isEditMode = false;
     let isAddSubjectOpen = false;
+    let isTimetableEditMode = false;
 
-    let state = JSON.parse(localStorage.getItem("backpack_manual_v6")) || {
+    const savedRaw = localStorage.getItem("backpack_manual_v7");
+    let state = savedRaw ? JSON.parse(savedRaw) : {
       fixedWeight: 4100,
       limitWeight: 6500,
-      selectedSubjects: ["数学C", "物理", "現代文", "英語コミュニケーション"],
+      selectedDay: getTomorrowDayLabel(),
+      timetables: {
+        "月": ["数学C", "物理", "現代文", "英語コミュニケーション"],
+        "火": ["化学", "古文", "論理・表現"],
+        "水": ["数学C", "物理", "漢文", "英語コミュニケーション"],
+        "木": ["化学", "現代文", "論理・表現"],
+        "金": ["数学C", "古文", "漢文", "英語コミュニケーション"],
+        "土": []
+      },
+      selectedSubjects: null,
       customSubjects: [],
       inShelf: INITIAL_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
       homeworkBooks: {},
       customSpecs: {},
       addedBooks: []
     };
+
+    // 初回起動時は明日の曜日の時間割を自動セット
+    if (!state.selectedSubjects) {
+      const d = getTomorrowDayLabel();
+      state.selectedDay = d;
+      state.selectedSubjects = [...(state.timetables[d] || [])];
+    }
 
     function getAllSubjects() {
       return [...DEFAULT_SUBJECTS, ...(state.customSubjects || [])];
@@ -238,7 +292,45 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_manual_v6", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v7", JSON.stringify(state));
+    }
+
+    function selectDay(day) {
+      state.selectedDay = day;
+      if (!isTimetableEditMode) {
+        // 通常モード：基本時間割を「明日の選択」に読み込み（時間割変更もリセット）
+        state.selectedSubjects = [...(state.timetables[day] || [])];
+      }
+      saveState();
+      render();
+    }
+
+    function restoreDayPreset() {
+      if (!state.selectedDay) return;
+      state.selectedSubjects = [...(state.timetables[state.selectedDay] || [])];
+      saveState();
+      render();
+    }
+
+    function toggleTimetableEdit() {
+      isTimetableEditMode = !isTimetableEditMode;
+      if (isTimetableEditMode && !state.selectedDay) {
+        state.selectedDay = "月";
+      }
+      if (!isTimetableEditMode && state.selectedDay) {
+        // 登録完了時に今選んだ曜日の時間割を明日用にも反映
+        state.selectedSubjects = [...(state.timetables[state.selectedDay] || [])];
+      }
+      saveState();
+      render();
+    }
+
+    function isModifiedFromPreset() {
+      if (!state.selectedDay || isTimetableEditMode) return false;
+      const preset = [...(state.timetables[state.selectedDay] || [])].sort();
+      const current = [...state.selectedSubjects].sort();
+      if (preset.length !== current.length) return true;
+      return preset.some((val, idx) => val !== current[idx]);
     }
 
     function toggleAddSubjectBox() {
@@ -262,7 +354,11 @@
 
       if (!state.customSubjects) state.customSubjects = [];
       state.customSubjects.push(name);
-      state.selectedSubjects.push(name);
+      if (isTimetableEditMode && state.selectedDay) {
+        state.timetables[state.selectedDay].push(name);
+      } else {
+        state.selectedSubjects.push(name);
+      }
       input.value = "";
       saveState();
       render();
@@ -274,6 +370,11 @@
 
       state.customSubjects = (state.customSubjects || []).filter(s => s !== name);
       state.selectedSubjects = state.selectedSubjects.filter(s => s !== name);
+      DAYS.forEach(d => {
+        if (state.timetables[d]) {
+          state.timetables[d] = state.timetables[d].filter(s => s !== name);
+        }
+      });
       (state.addedBooks || []).forEach(b => {
         if (b.subject === name) b.subject = "その他";
       });
@@ -338,17 +439,56 @@
       document.getElementById("fixedWeight").value = state.fixedWeight;
       document.getElementById("limitWeight").value = state.limitWeight;
 
+      // 曜日バー描画
+      const dayBar = document.getElementById("dayBar");
+      dayBar.innerHTML = "";
+      DAYS.forEach(d => {
+        const btn = document.createElement("button");
+        const isSelected = state.selectedDay === d;
+        btn.className = "day-btn" + (isSelected ? (isTimetableEditMode ? " edit-target" : " active") : "");
+        btn.textContent = d + "曜";
+        btn.onclick = () => selectDay(d);
+        dayBar.appendChild(btn);
+      });
+
+      // 時間割登録モードUI制御
+      const ttBtn = document.getElementById("btnTimetableEdit");
+      ttBtn.classList.toggle("btn-warn-active", isTimetableEditMode);
+      ttBtn.textContent = isTimetableEditMode ? "登録を完了" : "時間割を登録";
+
+      const ttBanner = document.getElementById("timetableBanner");
+      ttBanner.style.display = isTimetableEditMode ? "flex" : "none";
+      if (isTimetableEditMode) {
+        document.getElementById("timetableBannerText").textContent =
+          `📅【${state.selectedDay}曜】の基本時間割を編集中（下の科目をタップ）`;
+      }
+
+      // 時間割変更（上書き）通知
+      const modNote = document.getElementById("modifiedNote");
+      const modified = isModifiedFromPreset();
+      modNote.style.display = modified ? "flex" : "none";
+      if (modified) {
+        document.getElementById("modifiedNoteText").textContent =
+          `⚡ ${state.selectedDay}曜の時間割を変更中（元の時間割は保存済）`;
+      }
+
       const allSubjects = getAllSubjects();
       const customSet = new Set(state.customSubjects || []);
 
-      // 1. 授業・必要科目ボタン描画
+      // 編集対象リスト（通常時は明日の選択、登録モード時はその曜日の基本時間割）
+      const targetList = isTimetableEditMode
+        ? (state.timetables[state.selectedDay] || [])
+        : state.selectedSubjects;
+
+      // 授業・必要科目ボタン描画
       const sg = document.getElementById("scheduleGrid");
       sg.innerHTML = "";
       allSubjects.forEach(sub => {
-        const active = state.selectedSubjects.includes(sub);
+        const active = targetList.includes(sub);
         const isCustomSub = customSet.has(sub);
         const btn = document.createElement("button");
-        btn.className = "chip" + (active ? " active" : "");
+        const activeClass = active ? (isTimetableEditMode ? " edit-active" : " active") : "";
+        btn.className = "chip" + activeClass;
 
         const rightPart = isCustomSub
           ? `<span style="display:flex;align-items:center;gap:2px;"><span>${active ? "✓" : ""}</span><span class="chip-del" title="科目を削除" onclick="deleteCustomSubject(event, '${sub.replace(/'/g, "\\'")}')">×</span></span>`
@@ -356,31 +496,50 @@
 
         btn.innerHTML = `<span>${sub}</span>${rightPart}`;
         btn.onclick = () => {
-          if (active) state.selectedSubjects = state.selectedSubjects.filter(s => s !== sub);
-          else state.selectedSubjects.push(sub);
+          if (isTimetableEditMode) {
+            const list = state.timetables[state.selectedDay] || [];
+            state.timetables[state.selectedDay] = active
+              ? list.filter(s => s !== sub)
+              : [...list, sub];
+          } else {
+            state.selectedSubjects = active
+              ? state.selectedSubjects.filter(s => s !== sub)
+              : [...state.selectedSubjects, sub];
+          }
           saveState();
           render();
         };
         sg.appendChild(btn);
       });
 
-      const bothActive = state.selectedSubjects.includes("古文") && state.selectedSubjects.includes("漢文");
+      const bothActive = targetList.includes("古文") && targetList.includes("漢文");
       const bothBtn = document.createElement("button");
-      bothBtn.className = "chip chip-both" + (bothActive ? " active" : "");
+      bothBtn.className = "chip chip-both" + (bothActive ? (isTimetableEditMode ? " edit-active" : " active") : "");
       bothBtn.innerHTML = `<span>古文・漢文（両方）</span><span>${bothActive ? "✓" : ""}</span>`;
       bothBtn.onclick = () => {
-        if (bothActive) {
-          state.selectedSubjects = state.selectedSubjects.filter(s => s !== "古文" && s !== "漢文");
+        if (isTimetableEditMode) {
+          let list = [...(state.timetables[state.selectedDay] || [])];
+          if (bothActive) {
+            list = list.filter(s => s !== "古文" && s !== "漢文");
+          } else {
+            if (!list.includes("古文")) list.push("古文");
+            if (!list.includes("漢文")) list.push("漢文");
+          }
+          state.timetables[state.selectedDay] = list;
         } else {
-          if (!state.selectedSubjects.includes("古文")) state.selectedSubjects.push("古文");
-          if (!state.selectedSubjects.includes("漢文")) state.selectedSubjects.push("漢文");
+          if (bothActive) {
+            state.selectedSubjects = state.selectedSubjects.filter(s => s !== "古文" && s !== "漢文");
+          } else {
+            if (!state.selectedSubjects.includes("古文")) state.selectedSubjects.push("古文");
+            if (!state.selectedSubjects.includes("漢文")) state.selectedSubjects.push("漢文");
+          }
         }
         saveState();
         render();
       };
       sg.appendChild(bothBtn);
 
-      // 2. 新規本追加の科目プルダウンを最新科目リストと同期
+      // 新規本追加の科目プルダウン同期
       const selectEl = document.getElementById("newBookSubject");
       const prevSelectVal = selectEl.value;
       selectEl.innerHTML = [...allSubjects, "その他"]
@@ -390,7 +549,7 @@
         selectEl.value = prevSelectVal;
       }
 
-      // 3. 本棚リスト描画
+      // 本棚リスト描画
       const bl = document.getElementById("bookList");
       bl.innerHTML = "";
       const allBooks = getAllBooks();
@@ -452,7 +611,11 @@
     }
 
     function clearSchedule() {
-      state.selectedSubjects = [];
+      if (isTimetableEditMode && state.selectedDay) {
+        state.timetables[state.selectedDay] = [];
+      } else {
+        state.selectedSubjects = [];
+      }
       saveState();
       render();
     }
