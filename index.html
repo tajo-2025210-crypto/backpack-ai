@@ -590,4 +590,200 @@
       // 新規本追加の科目プルダウン同期
       const selectEl = document.getElementById("newBookSubject");
       const prevSelectVal = selectEl.value;
-      select
+      selectEl.innerHTML = [...allSubjects, "その他"]
+        .map(s => `<option value="${s}">${s}</option>`)
+        .join("");
+      if ([...allSubjects, "その他"].includes(prevSelectVal)) {
+        selectEl.value = prevSelectVal;
+      }
+
+      // 本棚リスト描画
+      const bl = document.getElementById("bookList");
+      bl.innerHTML = "";
+      const allBooks = getAllBooks();
+      const groupOrder = [...allSubjects, "その他"];
+      const presetTestList = isTimetableEditMode && state.selectedDay
+        ? (state.dayTestBooks[state.selectedDay] || [])
+        : [];
+
+      groupOrder.forEach(subj => {
+        const booksInSubj = allBooks.filter(b => b.subject === subj);
+        if (booksInSubj.length === 0) return;
+
+        const header = document.createElement("div");
+        header.className = "subject-group-header";
+        header.textContent = subj;
+        bl.appendChild(header);
+
+        booksInSubj.forEach(b => {
+          const spec = getBookSpec(b);
+          const checked = !!state.inShelf[b.id];
+          const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
+          const isTest = isTimetableEditMode
+            ? presetTestList.includes(b.id)
+            : !!(state.testBooks && state.testBooks[b.id]);
+          const isSched = state.selectedSubjects.includes(b.subject);
+          const isMustAny = isSched || isTest;
+
+          // 現在の合計価値を計算して表示
+          const currentVal = spec.baseVal + (isSched ? 500 : 0) + (isTest ? 500 : 0) + (isHw ? 200 : 0);
+
+          const warnBadge = (checked && isMustAny) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
+          const schedBadge = isSched ? '<span class="badge badge-sched">授業(+500)</span>' : '';
+          const testBadge = isTest ? '<span class="badge badge-test">テスト(+500)</span>' : '';
+
+          const row = document.createElement("div");
+          row.className = "book-item";
+
+          let rightControl;
+          if (isEditMode) {
+            rightControl = `<div class="edit-inputs">
+              <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
+              <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
+              ${b.isCustom ? `<button class="btn-del" onclick="deleteCustomBook('${b.id}')">削除</button>` : ''}
+            </div>`;
+          } else {
+            const testBtnClass = isTest
+              ? (isTimetableEditMode ? 'test-preset-active' : 'test-active')
+              : '';
+            rightControl = `<div class="book-actions">
+              <button class="flag-btn ${testBtnClass}" onclick="toggleTestBook('${b.id}')">${isTest ? '📝 テスト' : 'テスト'}</button>
+              <button class="flag-btn ${isHw ? 'star-active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>
+            </div>`;
+          }
+
+          row.innerHTML = `
+            <label class="book-info" for="chk_${b.id}">
+              <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
+              <div>
+                <div class="book-name">${b.name}${schedBadge}${testBadge}${warnBadge}</div>
+                <div class="book-meta">${spec.weight}g / 価値 ${currentVal}（基本${spec.baseVal}）</div>
+              </div>
+            </label>
+            ${rightControl}
+          `;
+          bl.appendChild(row);
+        });
+      });
+    }
+
+    function toggleBook(id, val) {
+      state.inShelf[id] = val;
+      saveState();
+      render();
+    }
+
+    function toggleAllBooks(val) {
+      getAllBooks().forEach(b => state.inShelf[b.id] = val);
+      saveState();
+      render();
+    }
+
+    function clearSchedule() {
+      if (isTimetableEditMode && state.selectedDay) {
+        state.timetables[state.selectedDay] = [];
+        state.dayTestBooks[state.selectedDay] = [];
+      } else {
+        state.selectedSubjects = [];
+        state.testBooks = {};
+      }
+      saveState();
+      render();
+    }
+
+    function optimize() {
+      saveState();
+      const capacity = Math.max(0, state.limitWeight - state.fixedWeight);
+      const inShelfBooks = getAllBooks().filter(b => state.inShelf[b.id]);
+
+      const candidates = inShelfBooks.map(b => {
+        const spec = getBookSpec(b);
+        const isSched = state.selectedSubjects.includes(b.subject);
+        const isTest = !!(state.testBooks && state.testBooks[b.id]);
+        const isMust = isSched || isTest;
+        const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
+        // 授業(+500)とテスト(+500)を独立加算
+        const totalValue = spec.baseVal + (isSched ? 500 : 0) + (isTest ? 500 : 0) + (isHw ? 200 : 0);
+        return {
+          ...b,
+          weight: spec.weight,
+          baseVal: spec.baseVal,
+          isSched,
+          isTest,
+          isMust,
+          isHw,
+          value: totalValue
+        };
+      });
+
+      const n = candidates.length;
+      const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
+
+      for (let i = 0; i < n; i++) {
+        for (let w = 0; w <= capacity; w++) {
+          if (w >= candidates[i].weight) {
+            dp[i + 1][w] = Math.max(dp[i][w], dp[i][w - candidates[i].weight] + candidates[i].value);
+          } else {
+            dp[i + 1][w] = dp[i][w];
+          }
+        }
+      }
+
+      const maxVal = dp[n][capacity];
+      let bestW = capacity;
+      for (let w = 0; w <= capacity; w++) {
+        if (dp[n][w] === maxVal) {
+          bestW = w;
+          break;
+        }
+      }
+
+      let w = bestW;
+      const take = [];
+      const leave = [];
+      for (let i = n - 1; i >= 0; i--) {
+        if (w >= candidates[i].weight && dp[i + 1][w] === dp[i][w - candidates[i].weight] + candidates[i].value && dp[i + 1][w] !== dp[i][w]) {
+          take.unshift(candidates[i]);
+          w -= candidates[i].weight;
+        } else {
+          leave.unshift(candidates[i]);
+        }
+      }
+
+      const missedMustBooks = leave.filter(b => b.isMust);
+      const alertEl = document.getElementById("forgetAlert");
+      if (missedMustBooks.length > 0) {
+        const names = missedMustBooks.map(b => `${b.name}${b.isTest ? '（テスト）' : ''}`).join("、");
+        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業やテストで使う場合は必ずリュックに入れてください！</div>`;
+      } else {
+        alertEl.innerHTML = "";
+      }
+
+      const booksWeight = take.reduce((sum, b) => sum + b.weight, 0);
+      const totalWeight = state.fixedWeight + booksWeight;
+      const remain = state.limitWeight - totalWeight;
+
+      const totalEl = document.getElementById("totalWeightText");
+      totalEl.textContent = `${totalWeight}g / ${state.limitWeight}g`;
+      totalEl.className = "total-weight " + (totalWeight <= state.limitWeight ? "ok" : "over");
+
+      document.getElementById("remainWeightText").textContent =
+        remain >= 0 ? `目標上限まで あと ${remain}g 余裕があります` : `目標上限を ${Math.abs(remain)}g オーバーしています`;
+
+      document.getElementById("takeList").innerHTML = take.length
+        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g / 価値${b.value}) ${b.isTest ? '<span class="badge badge-test">テスト(+500)</span>' : ''}${b.isSched ? '<span class="badge badge-warn">授業(+500)</span>' : ''}${b.isHw ? '<span class="badge badge-sched">宿題(+200)</span>' : ''}</li>`).join("")
+        : "<li>リュックに入れる本はありません</li>";
+
+      document.getElementById("leaveList").innerHTML = leave.length
+        ? leave.map(b => `<li>${b.name} (${b.weight}g / 価値${b.value})</li>`).join("")
+        : "<li>棚に置いておく本はありません</li>";
+
+      const resCard = document.getElementById("resultCard");
+      resCard.style.display = "block";
+      resCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    render();
+  </script>
+</body>
+</html>
