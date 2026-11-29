@@ -28,10 +28,15 @@
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
     .weight-box input { width: 100%; font-size: 1rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: right; }
     .schedule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left; line-height: 1.2; }
+    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left; line-height: 1.2; gap: 4px; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
     .chip-both { grid-column: span 2; background: #f8fafc; }
     .chip-both.active { border-color: #7c3aed; background: #f5f3ff; color: #6d28d9; }
+    .chip-del { font-size: 0.75rem; color: #94a3b8; padding: 0 4px; border-radius: 4px; font-weight: 700; }
+    .chip-del:hover { background: #fee2e2; color: #dc2626; }
+
+    .add-subject-box { background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; display: none; gap: 6px; align-items: center; }
+    .add-subject-box input { flex: 1; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.84rem; }
 
     /* 本リスト・編集UI */
     .subject-group-header { font-size: 0.76rem; font-weight: 700; color: #475569; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; margin: 10px 0 4px; }
@@ -74,7 +79,7 @@
     .res-leave { background: #ffedd5; color: #c2410c; }
     .res-list { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
     .btn-small { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
-    .btn-edit-toggle.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-active { background: var(--primary); color: #fff; border-color: var(--primary); }
   </style>
 </head>
 <body>
@@ -100,8 +105,17 @@
   <div class="card">
     <div class="section-title">
       <span>② 明日の授業・必要科目</span>
-      <button class="btn-small" onclick="clearSchedule()">リセット</button>
+      <div style="display:flex; gap:4px;">
+        <button class="btn-small" id="btnAddSubjectToggle" onclick="toggleAddSubjectBox()">＋ 科目追加</button>
+        <button class="btn-small" onclick="clearSchedule()">リセット</button>
+      </div>
     </div>
+
+    <div class="add-subject-box" id="addSubjectBox">
+      <input type="text" id="newSubjectName" placeholder="科目名 (例: 世界史、情報、体育)" onkeydown="if(event.key==='Enter') addCustomSubject()" />
+      <button class="btn-small btn-active" onclick="addCustomSubject()">追加</button>
+    </div>
+
     <div class="schedule-grid" id="scheduleGrid"></div>
   </div>
 
@@ -110,7 +124,7 @@
     <div class="section-title">
       <span>③ 今「本棚」にある本をチェック</span>
       <div style="display:flex; gap:4px;">
-        <button class="btn-small btn-edit-toggle" id="btnEditToggle" onclick="toggleEditMode()">重さ・追加編集</button>
+        <button class="btn-small" id="btnEditToggle" onclick="toggleEditMode()">重さ・追加編集</button>
         <button class="btn-small" onclick="toggleAllBooks(true)">全選択</button>
         <button class="btn-small" onclick="toggleAllBooks(false)">全解除</button>
       </div>
@@ -124,21 +138,11 @@
     <div class="add-book-box" id="addBookBox">
       <div style="font-size:0.78rem; font-weight:700; color:#334155;">＋ 新しい本・教材を追加</div>
       <div class="add-book-row">
-        <select id="newBookSubject">
-          <option value="数学C">数学C</option>
-          <option value="物理">物理</option>
-          <option value="化学">化学</option>
-          <option value="現代文">現代文</option>
-          <option value="古文">古文</option>
-          <option value="漢文">漢文</option>
-          <option value="英語コミュニケーション">英語コミュニケーション</option>
-          <option value="論理・表現">論理・表現</option>
-          <option value="その他">その他</option>
-        </select>
-        <input type="text" id="newBookName" placeholder="本の名前 (例: 英語コミュニケーション 教科書)" style="flex:1; min-width:140px;" />
+        <select id="newBookSubject"></select>
+        <input type="text" id="newBookName" placeholder="本の名前 (例: 世界史 教科書)" style="flex:1; min-width:140px;" />
         <input type="number" id="newBookWeight" placeholder="重さ(g)" value="300" style="width:75px;" />
-        <input type="number" id="newBookVal" placeholder="価値" value="30" style="width:65px;" />
-        <button class="btn-small" style="background:var(--primary); color:#fff; border-color:var(--primary);" onclick="addCustomBook()">追加</button>
+        <input type="number" id="newBookVal" placeholder="価値" value="80" style="width:65px;" />
+        <button class="btn-small btn-active" onclick="addCustomBook()">追加</button>
       </div>
     </div>
 
@@ -169,28 +173,28 @@
 
   <script>
     const INITIAL_BOOKS = [
-      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 30, subject: "数学C" },
-      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 40, subject: "数学C" },
-      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 25, subject: "数学C" },
-      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 35, subject: "数学C" },
-      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 20, subject: "数学C" },
-      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 30, subject: "物理" },
-      { id: "textbook-science", name: "化学 教科書", weight: 400, baseVal: 30, subject: "化学" },
+      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 80, subject: "数学C" },
+      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 35, subject: "数学C" },
+      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 15, subject: "数学C" },
+      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 30, subject: "数学C" },
+      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 15, subject: "数学C" },
+      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 80, subject: "物理" },
+      { id: "textbook-science", name: "化学 教科書", weight: 400, baseVal: 80, subject: "化学" },
       { id: "workbook-science", name: "化学 問題集", weight: 310, baseVal: 25, subject: "化学" },
-      { id: "workbook-scienceanswer", name: "化学 問題集 解答", weight: 190, baseVal: 15, subject: "化学" },
-      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文" },
+      { id: "workbook-scienceanswer", name: "化学 問題集 解答", weight: 190, baseVal: 10, subject: "化学" },
+      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 80, subject: "現代文" },
       { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文" },
       { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文" },
-      { id: "kotentankyu.kobun", name: "古典探究 古文", weight: 320, baseVal: 30, subject: "古文" },
+      { id: "kotentankyu.kobun", name: "古典探究 古文", weight: 320, baseVal: 80, subject: "古文" },
       { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古文" },
       { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古文" },
-      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "漢文" },
+      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 80, subject: "漢文" },
       { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文" },
-      { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 30, subject: "英語コミュニケーション" },
-      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "論理・表現" }
+      { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 80, subject: "英語コミュニケーション" },
+      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 40, subject: "論理・表現" }
     ];
 
-    const SUBJECTS = [
+    const DEFAULT_SUBJECTS = [
       "数学C",
       "物理",
       "化学",
@@ -200,17 +204,24 @@
       "英語コミュニケーション",
       "論理・表現"
     ];
-    let isEditMode = false;
 
-    let state = JSON.parse(localStorage.getItem("backpack_manual_v4")) || {
+    let isEditMode = false;
+    let isAddSubjectOpen = false;
+
+    let state = JSON.parse(localStorage.getItem("backpack_manual_v6")) || {
       fixedWeight: 4100,
       limitWeight: 6500,
       selectedSubjects: ["数学C", "物理", "現代文", "英語コミュニケーション"],
+      customSubjects: [],
       inShelf: INITIAL_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
       homeworkBooks: {},
       customSpecs: {},
       addedBooks: []
     };
+
+    function getAllSubjects() {
+      return [...DEFAULT_SUBJECTS, ...(state.customSubjects || [])];
+    }
 
     function getAllBooks() {
       return [...INITIAL_BOOKS, ...(state.addedBooks || [])];
@@ -227,12 +238,52 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_manual_v4", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v6", JSON.stringify(state));
+    }
+
+    function toggleAddSubjectBox() {
+      isAddSubjectOpen = !isAddSubjectOpen;
+      document.getElementById("btnAddSubjectToggle").classList.toggle("btn-active", isAddSubjectOpen);
+      document.getElementById("addSubjectBox").style.display = isAddSubjectOpen ? "flex" : "none";
+      if (isAddSubjectOpen) {
+        document.getElementById("newSubjectName").focus();
+      }
+    }
+
+    function addCustomSubject() {
+      const input = document.getElementById("newSubjectName");
+      const name = input.value.trim();
+      if (!name) return alert("追加する科目名を入力してください");
+
+      const allSubjs = getAllSubjects();
+      if (allSubjs.includes(name) || name === "その他") {
+        return alert("すでに同じ名前の科目が存在します");
+      }
+
+      if (!state.customSubjects) state.customSubjects = [];
+      state.customSubjects.push(name);
+      state.selectedSubjects.push(name);
+      input.value = "";
+      saveState();
+      render();
+    }
+
+    function deleteCustomSubject(e, name) {
+      e.stopPropagation();
+      if (!confirm(`科目「${name}」を削除しますか？\n（この科目に登録した本は「その他」に移動します）`)) return;
+
+      state.customSubjects = (state.customSubjects || []).filter(s => s !== name);
+      state.selectedSubjects = state.selectedSubjects.filter(s => s !== name);
+      (state.addedBooks || []).forEach(b => {
+        if (b.subject === name) b.subject = "その他";
+      });
+      saveState();
+      render();
     }
 
     function toggleEditMode() {
       isEditMode = !isEditMode;
-      document.getElementById("btnEditToggle").classList.toggle("active", isEditMode);
+      document.getElementById("btnEditToggle").classList.toggle("btn-active", isEditMode);
       document.getElementById("btnEditToggle").textContent = isEditMode ? "編集を完了" : "重さ・追加編集";
       document.getElementById("editBanner").style.display = isEditMode ? "flex" : "none";
       document.getElementById("addBookBox").style.display = isEditMode ? "block" : "none";
@@ -287,13 +338,23 @@
       document.getElementById("fixedWeight").value = state.fixedWeight;
       document.getElementById("limitWeight").value = state.limitWeight;
 
+      const allSubjects = getAllSubjects();
+      const customSet = new Set(state.customSubjects || []);
+
+      // 1. 授業・必要科目ボタン描画
       const sg = document.getElementById("scheduleGrid");
       sg.innerHTML = "";
-      SUBJECTS.forEach(sub => {
+      allSubjects.forEach(sub => {
         const active = state.selectedSubjects.includes(sub);
+        const isCustomSub = customSet.has(sub);
         const btn = document.createElement("button");
         btn.className = "chip" + (active ? " active" : "");
-        btn.innerHTML = `<span>${sub}</span><span>${active ? "✓" : ""}</span>`;
+
+        const rightPart = isCustomSub
+          ? `<span style="display:flex;align-items:center;gap:2px;"><span>${active ? "✓" : ""}</span><span class="chip-del" title="科目を削除" onclick="deleteCustomSubject(event, '${sub.replace(/'/g, "\\'")}')">×</span></span>`
+          : `<span>${active ? "✓" : ""}</span>`;
+
+        btn.innerHTML = `<span>${sub}</span>${rightPart}`;
         btn.onclick = () => {
           if (active) state.selectedSubjects = state.selectedSubjects.filter(s => s !== sub);
           else state.selectedSubjects.push(sub);
@@ -319,10 +380,21 @@
       };
       sg.appendChild(bothBtn);
 
+      // 2. 新規本追加の科目プルダウンを最新科目リストと同期
+      const selectEl = document.getElementById("newBookSubject");
+      const prevSelectVal = selectEl.value;
+      selectEl.innerHTML = [...allSubjects, "その他"]
+        .map(s => `<option value="${s}">${s}</option>`)
+        .join("");
+      if ([...allSubjects, "その他"].includes(prevSelectVal)) {
+        selectEl.value = prevSelectVal;
+      }
+
+      // 3. 本棚リスト描画
       const bl = document.getElementById("bookList");
       bl.innerHTML = "";
       const allBooks = getAllBooks();
-      const groupOrder = [...SUBJECTS, "その他"];
+      const groupOrder = [...allSubjects, "その他"];
 
       groupOrder.forEach(subj => {
         const booksInSubj = allBooks.filter(b => b.subject === subj);
