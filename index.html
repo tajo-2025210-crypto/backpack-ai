@@ -23,7 +23,6 @@
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
     .section-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 
-    /* カメラ・Canvas描画エリア */
     .cam-btn { width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 0.95rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .preview-wrap { margin-top: 10px; display: none; text-align: center; }
     #resultCanvas { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #000; }
@@ -35,7 +34,6 @@
     .det-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
     .det-tag { font-size: 0.72rem; background: #dcfce7; color: #15803d; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
 
-    /* 重量・時間割 */
     .weight-row { display: flex; gap: 10px; }
     .weight-box { flex: 1; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
@@ -44,7 +42,6 @@
     .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
 
-    /* 本リスト・編集UI */
     .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
     .book-item:last-child { border-bottom: none; }
     .book-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
@@ -63,7 +60,6 @@
     .edit-inputs input { width: 62px; padding: 4px; font-size: 0.82rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
     .edit-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; }
 
-    /* 結果・下部バー */
     .calc-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 10; }
     .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; }
     .result-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -85,7 +81,6 @@
 
   <h1>🎒 通学リュック最適化システム</h1>
 
-  <!-- 0. 自作YOLOv8（best.onnx）バウンディングボックス認識 -->
   <div class="card">
     <div class="section-title">📷 本棚AIスキャン（自作YOLOv8モデル）</div>
     <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(event)" />
@@ -105,7 +100,6 @@
     </div>
   </div>
 
-  <!-- 1. 重量条件 -->
   <div class="card">
     <div class="section-title">① 重量設定 (g)</div>
     <div class="weight-row">
@@ -120,7 +114,6 @@
     </div>
   </div>
 
-  <!-- 2. 授業・必要科目選択 -->
   <div class="card">
     <div class="section-title">
       <span>② 授業・必要科目（必須チェック）</span>
@@ -129,7 +122,6 @@
     <div class="schedule-grid" id="scheduleGrid"></div>
   </div>
 
-  <!-- 3. 本棚にある本チェック＆重さ・価値編集 -->
   <div class="card">
     <div class="section-title">
       <span>③ 今「本棚」にある本</span>
@@ -146,7 +138,6 @@
     <div id="bookList"></div>
   </div>
 
-  <!-- 4. 最適化結果 -->
   <div class="card" id="resultCard" style="display:none;">
     <div class="result-header">
       <span style="font-weight:700;">📊 持ち物最適化＆忘れ物判定</span>
@@ -348,7 +339,35 @@
             const x2 = (data[offset + 2] - padX) / scale;
             const y2 = (data[offset + 3] - padY) / scale;
             const clsId = Math.round(data[offset + 5]);
-            const labelId = YOLO_CLASSES[clsId] || `class_${clsId}`; lastDetections.push({ x1, y1, x2, y2, score, labelId }); } }  drawBoxesAndApply(); } catch (err) { console.error(err); statusEl.textContent = "❌ エラー: best.onnx が同じフォルダにあるか確認してください（GitHub Pages等のHTTPS環境で動作します）。"; } finally { btn.disabled = false; } }  function drawBoxesAndApply() { if (!loadedImage) return; const confThresh = parseInt(document.getElementById("confSlider").value) / 100; const canvas = document.getElementById("resultCanvas"); const ctx = canvas.getContext("2d"); canvas.width = loadedImage.width; canvas.height = loadedImage.height; ctx.drawImage(loadedImage, 0, 0);  DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = false);  const valid = lastDetections.filter(d => d.score >= confThresh); const lineWidth = Math.max(3, Math.round(canvas.width / 220)); const fontSize = Math.max(16, Math.round(canvas.width / 42)); ctx.font = `bold ${fontSize}px sans-serif`;
+            const labelId = YOLO_CLASSES[clsId] || `class_${clsId}`;
+            lastDetections.push({ x1, y1, x2, y2, score, labelId });
+          }
+        }
+
+        drawBoxesAndApply();
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "❌ エラー: best.onnx が同じフォルダにあるか確認してください（GitHub Pages等のHTTPS環境で動作します）。";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function drawBoxesAndApply() {
+      if (!loadedImage) return;
+      const confThresh = parseInt(document.getElementById("confSlider").value) / 100;
+      const canvas = document.getElementById("resultCanvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = loadedImage.width;
+      canvas.height = loadedImage.height;
+      ctx.drawImage(loadedImage, 0, 0);
+
+      DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = false);
+
+      const valid = lastDetections.filter(d => d.score >= confThresh);
+      const lineWidth = Math.max(3, Math.round(canvas.width / 220));
+      const fontSize = Math.max(16, Math.round(canvas.width / 42));
+      ctx.font = `bold ${fontSize}px sans-serif`;
 
       const detectedNames = new Set();
 
@@ -357,7 +376,26 @@
           state.inShelf[d.labelId] = true;
         }
         const jpName = BOOK_NAME_MAP[d.labelId] || d.labelId;
-        detectedNames.add(`${jpName} (${Math.round(d.score * 100)}\%)`);  ctx.strokeStyle = "#22c55e"; ctx.lineWidth = lineWidth; ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);  const text = `${jpName} ${Math.round(d.score * 100)}\%`; const textWidth = ctx.measureText(text).width; const labelY = Math.max(fontSize + 6, d.y1); ctx.fillStyle = "#16a34a"; ctx.fillRect(d.x1, labelY - fontSize - 6, textWidth + 10, fontSize + 8); ctx.fillStyle = "#ffffff"; ctx.fillText(text, d.x1 + 5, labelY - 4); });  saveState(); render();  const statusEl = document.getElementById("scanStatus"); statusEl.textContent = `✅ 検出完了！ ${valid.length} 箇所のバウンディングボックスを描画し、リストに自動チェックを入れました。`;
+        detectedNames.add(`${jpName} (${Math.round(d.score * 100)}%)`);
+
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);
+
+        const text = `${jpName} ${Math.round(d.score * 100)}%`;
+        const textWidth = ctx.measureText(text).width;
+        const labelY = Math.max(fontSize + 6, d.y1);
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(d.x1, labelY - fontSize - 6, textWidth + 10, fontSize + 8);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(text, d.x1 + 5, labelY - 4);
+      });
+
+      saveState();
+      render();
+
+      const statusEl = document.getElementById("scanStatus");
+      statusEl.textContent = `✅ 検出完了！ ${valid.length} 箇所のバウンディングボックスを描画し、リストに自動チェックを入れました。`;
       document.getElementById("detTags").innerHTML = Array.from(detectedNames)
         .map(n => `<span class="det-tag">${n}</span>`).join("");
     }
@@ -400,4 +438,127 @@
                <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
                <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
              </div>`
-          : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b
+          : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>`;
+
+        row.innerHTML = `
+          <div class="book-info">
+            <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
+            <label for="chk_${b.id}">
+              <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
+              <div class="book-meta">${spec.weight}g / 基本価値 ${spec.baseVal}</div>
+            </label>
+          </div>
+          ${rightControl}
+        `;
+        bl.appendChild(row);
+      });
+    }
+
+    function toggleBook(id, val) {
+      state.inShelf[id] = val;
+      saveState();
+      render();
+    }
+
+    function toggleAllBooks(val) {
+      DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = val);
+      saveState();
+      render();
+    }
+
+    function clearSchedule() {
+      state.selectedSubjects = [];
+      saveState();
+      render();
+    }
+
+    function optimize() {
+      saveState();
+      const capacity = Math.max(0, state.limitWeight - state.fixedWeight);
+      const inShelfBooks = DEFAULT_BOOKS.filter(b => state.inShelf[b.id]);
+
+      const candidates = inShelfBooks.map(b => {
+        const spec = getBookSpec(b);
+        const isMust = state.selectedSubjects.includes(b.subject);
+        const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
+        return {
+          ...b,
+          weight: spec.weight,
+          baseVal: spec.baseVal,
+          isMust,
+          isHw,
+          value: spec.baseVal + (isMust ? 500 : 0) + (isHw ? 200 : 0)
+        };
+      });
+
+      const n = candidates.length;
+      const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
+
+      for (let i = 0; i < n; i++) {
+        for (let w = 0; w <= capacity; w++) {
+          if (w >= candidates[i].weight) {
+            dp[i + 1][w] = Math.max(dp[i][w], dp[i][w - candidates[i].weight] + candidates[i].value);
+          } else {
+            dp[i + 1][w] = dp[i][w];
+          }
+        }
+      }
+
+      const maxVal = dp[n][capacity];
+      let bestW = capacity;
+      for (let w = 0; w <= capacity; w++) {
+        if (dp[n][w] === maxVal) {
+          bestW = w;
+          break;
+        }
+      }
+
+      let w = bestW;
+      const take = [];
+      const leave = [];
+      for (let i = n - 1; i >= 0; i--) {
+        if (w >= candidates[i].weight && dp[i + 1][w] === dp[i][w - candidates[i].weight] + candidates[i].value && dp[i + 1][w] !== dp[i][w]) {
+          take.unshift(candidates[i]);
+          w -= candidates[i].weight;
+        } else {
+          leave.unshift(candidates[i]);
+        }
+      }
+
+      const missedMustBooks = leave.filter(b => b.isMust);
+      const alertEl = document.getElementById("forgetAlert");
+      if (missedMustBooks.length > 0) {
+        const names = missedMustBooks.map(b => b.name).join("、");
+        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業で使う場合は必ずリュックに入れてください！</div>`;
+      } else {
+        alertEl.innerHTML = "";
+      }
+
+      const booksWeight = take.reduce((sum, b) => sum + b.weight, 0);
+      const totalWeight = state.fixedWeight + booksWeight;
+      const remain = state.limitWeight - totalWeight;
+
+      const totalEl = document.getElementById("totalWeightText");
+      totalEl.textContent = `${totalWeight}g / ${state.limitWeight}g`;
+      totalEl.className = "total-weight " + (totalWeight <= state.limitWeight ? "ok" : "over");
+
+      document.getElementById("remainWeightText").textContent =
+        remain >= 0 ? `目標上限まで あと ${remain}g 余裕があります` : `目標上限を ${Math.abs(remain)}g オーバーしています`;
+
+      document.getElementById("takeList").innerHTML = take.length
+        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g) ${b.isMust ? '<span class="badge badge-warn">授業必須</span>' : ''}${b.isHw ? '<span class="badge badge-sched">宿題</span>' : ''}</li>`).join("")
+        : "<li>リュックに入れる本はありません</li>";
+
+      document.getElementById("leaveList").innerHTML = leave.length
+        ? leave.map(b => `<li>${b.name} (${b.weight}g)</li>`).join("")
+        : "<li>棚に置いておく本はありません</li>";
+
+      const resCard = document.getElementById("resultCard");
+      resCard.style.display = "block";
+      resCard.scrollIntoView({ behavior: "smooth" });
+    }
+
+    render();
+  </script>
+</body>
+</html>
