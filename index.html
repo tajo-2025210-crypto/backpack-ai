@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>通学リュック最適化システム</title>
-  <!-- APIキー不要・ブラウザ単体で動作する無料OCRライブラリ（Tesseract.js） -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
   <style>
     :root {
       --primary: #2563eb;
@@ -16,25 +15,25 @@
       --take: #16a34a;
       --leave: #ea580c;
       --danger: #dc2626;
+      --star: #eab308;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); padding-bottom: 95px; }
     h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; align-items: center; gap: 6px; }
     .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-    .section-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .section-title { font-size: 0.88rem; font-weight: 700; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 
-    /* カメラ・OCRエリア */
+    /* カメラ・Canvas描画エリア */
     .cam-btn { width: 100%; background: #0f172a; color: #fff; border: none; border-radius: 10px; padding: 12px; font-size: 0.95rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .preview-wrap { margin-top: 10px; display: none; text-align: center; }
-    .preview-wrap img { max-width: 100%; max-height: 240px; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: contain; }
-    .mode-tabs { display: flex; gap: 8px; margin-top: 10px; }
-    .mode-tab { flex: 1; padding: 9px 6px; font-size: 0.8rem; font-weight: 700; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; cursor: pointer; text-align: center; }
-    .mode-tab.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
-    .mode-panel { margin-top: 8px; background: #f1f5f9; padding: 10px; border-radius: 8px; text-align: left; }
-    .btn-scan { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 10px; font-size: 0.88rem; font-weight: 700; cursor: pointer; }
+    #resultCanvas { max-width: 100%; max-height: 320px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #000; }
+    .conf-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.78rem; color: #334155; margin: 8px 0; background: #f1f5f9; padding: 8px 10px; border-radius: 8px; }
+    .conf-row input[type="range"] { width: 120px; accent-color: var(--primary); }
+    .btn-scan { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 11px; font-size: 0.9rem; font-weight: 700; cursor: pointer; margin-top: 4px; }
     .btn-scan:disabled { background: #94a3b8; cursor: not-allowed; }
-    .status-msg { font-size: 0.8rem; margin-top: 8px; color: var(--primary); font-weight: 600; text-align: left; }
-    .ocr-raw { font-size: 0.72rem; color: var(--muted); margin-top: 4px; background: #fff; padding: 6px; border-radius: 6px; border: 1px solid #e2e8f0; display: none; word-break: break-all; }
+    .status-msg { font-size: 0.8rem; margin-top: 8px; color: var(--primary); font-weight: 600; text-align: left; line-height: 1.4; }
+    .det-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .det-tag { font-size: 0.72rem; background: #dcfce7; color: #15803d; padding: 2px 7px; border-radius: 6px; font-weight: 700; }
 
     /* 重量・時間割 */
     .weight-row { display: flex; gap: 10px; }
@@ -45,22 +44,31 @@
     .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
 
-    /* 本リスト */
-    .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+    /* 本リスト・編集UI */
+    .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
     .book-item:last-child { border-bottom: none; }
-    .book-info { display: flex; align-items: center; gap: 10px; }
-    .book-info input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); }
-    .book-name { font-size: 0.9rem; font-weight: 600; }
-    .book-meta { font-size: 0.75rem; color: var(--muted); }
-    .badge { font-size: 0.68rem; padding: 2px 6px; border-radius: 4px; font-weight: 700; margin-left: 4px; }
+    .book-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+    .book-info input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
+    .book-name { font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+    .book-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 0.66rem; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 4px; display: inline-block; }
     .badge-sched { background: #dbeafe; color: #1d4ed8; }
     .badge-warn { background: #fee2e2; color: #b91c1c; }
+
+    .star-btn { padding: 5px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.72rem; font-weight: 700; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+    .star-btn.active { border-color: var(--star); background: #fefce8; color: #a16207; }
+
+    .edit-inputs { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .edit-inputs label { font-size: 0.68rem; color: var(--muted); display: flex; flex-direction: column; align-items: flex-end; }
+    .edit-inputs input { width: 62px; padding: 4px; font-size: 0.82rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
+    .edit-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; }
 
     /* 結果・下部バー */
     .calc-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; padding: 12px 14px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 10; }
     .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; }
-    .result-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .result-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
     .total-weight { font-size: 1.25rem; font-weight: 800; }
+    .remain-text { font-size: 0.78rem; color: var(--muted); margin-bottom: 8px; text-align: right; }
     .ok { color: var(--take); }
     .over { color: var(--danger); }
     .alert-box { background: #fef2f2; border: 1.5px solid #f87171; color: #991b1b; padding: 10px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; }
@@ -69,43 +77,31 @@
     .res-take { background: #dcfce7; color: #15803d; }
     .res-leave { background: #ffedd5; color: #c2410c; }
     .res-list { margin: 0; padding-left: 18px; font-size: 0.88rem; line-height: 1.6; }
-    .btn-small { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+    .btn-small { font-size: 0.72rem; padding: 4px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-weight: 600; }
+    .btn-edit-toggle.active { background: var(--primary); color: #fff; border-color: var(--primary); }
   </style>
 </head>
 <body>
 
   <h1>🎒 通学リュック最適化システム</h1>
 
-  <!-- 0. 本棚カメラ撮影＆ブラウザ内蔵OCR -->
+  <!-- 0. 自作YOLOv8（best.onnx）バウンディングボックス認識 -->
   <div class="card">
-    <div class="section-title">📷 本棚スキャン（APIキー不要・スマホ完結）</div>
+    <div class="section-title">📷 本棚AIスキャン（自作YOLOv8モデル）</div>
     <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(event)" />
     <button class="cam-btn" onclick="document.getElementById('cameraInput').click()">
       📸 本棚の写真を撮る / 画像を選ぶ
     </button>
 
     <div class="preview-wrap" id="previewWrap">
-      <img id="shelfPreview" alt="本棚プレビュー" />
-      <div class="mode-tabs">
-        <button class="mode-tab active" id="tab_ocr" onclick="setMode('ocr')">自動文字認識 (OCR)</button>
-        <button class="mode-tab" id="tab_manual" onclick="setMode('manual')">写真見比べ手動</button>
+      <canvas id="resultCanvas"></canvas>
+      <div class="conf-row">
+        <span>検出のしきい値: <b id="confValText">35%</b></span>
+        <input type="range" id="confSlider" min="15" max="80" value="35" oninput="document.getElementById('confValText').textContent=this.value+'%'; if(lastDetections.length) drawBoxesAndApply();" />
       </div>
-
-      <div class="mode-panel" id="panel_ocr">
-        <div style="font-size:0.75rem; color:#475569; margin-bottom:6px;">
-          背表紙の文字をスマホ内で読み取り、該当する本に自動チェックを入れます（初回のみ言語データ読込に数秒かかります）。
-        </div>
-        <button class="btn-scan" id="btnOcrRun" onclick="runBrowserOcr()">文字を読み取って自動チェックする</button>
-      </div>
-
-      <div class="mode-panel" id="panel_manual" style="display:none;">
-        <div style="font-size:0.78rem; color:#334155;">
-          上の写真を見ながら、下の「③ 本棚にある本」をタップしてチェックを入れてください。
-        </div>
-      </div>
-
+      <button class="btn-scan" id="btnYoloRun" onclick="runYoloOnnx()">🤖 自作YOLOv8で背表紙を検出する</button>
       <div class="status-msg" id="scanStatus"></div>
-      <div class="ocr-raw" id="ocrRawText"></div>
+      <div class="det-tags" id="detTags"></div>
     </div>
   </div>
 
@@ -115,11 +111,11 @@
     <div class="weight-row">
       <div class="weight-box">
         <label>固定荷物 (タブレット等)</label>
-        <input type="number" id="fixedWeight" value="4100" step="50" onchange="saveState()" />
+        <input type="number" id="fixedWeight" value="4100" step="10" onchange="saveState()" />
       </div>
       <div class="weight-box">
         <label>リュック目標上限</label>
-        <input type="number" id="limitWeight" value="6500" step="50" onchange="saveState()" />
+        <input type="number" id="limitWeight" value="6500" step="10" onchange="saveState()" />
       </div>
     </div>
   </div>
@@ -133,14 +129,19 @@
     <div class="schedule-grid" id="scheduleGrid"></div>
   </div>
 
-  <!-- 3. 本棚にある本チェック -->
+  <!-- 3. 本棚にある本チェック＆重さ・価値編集 -->
   <div class="card">
     <div class="section-title">
       <span>③ 今「本棚」にある本</span>
-      <div>
+      <div style="display:flex; gap:4px;">
+        <button class="btn-small btn-edit-toggle" id="btnEditToggle" onclick="toggleEditMode()">重さ・価値を編集</button>
         <button class="btn-small" onclick="toggleAllBooks(true)">全選択</button>
         <button class="btn-small" onclick="toggleAllBooks(false)">全解除</button>
       </div>
+    </div>
+    <div class="edit-banner" id="editBanner">
+      <span>✏️ 実測した重さ(g)と価値を入力すると自動保存されます</span>
+      <button class="btn-small" onclick="resetBookSpecs()">初期値に戻す</button>
     </div>
     <div id="bookList"></div>
   </div>
@@ -151,6 +152,7 @@
       <span style="font-weight:700;">📊 持ち物最適化＆忘れ物判定</span>
       <span class="total-weight" id="totalWeightText"></span>
     </div>
+    <div class="remain-text" id="remainWeightText"></div>
     <div id="forgetAlert"></div>
     <div class="res-group">
       <div class="res-label res-take">✅ リュックに入れる本 (TAKE)</div>
@@ -167,51 +169,104 @@
   </div>
 
   <script>
-    // 明日実測したら、ここの weight(重さg) と baseVal(基本価値) を書き換えるだけでOK！
-    const BOOKS = [
-      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 30, subject: "数学C", keywords: ["数学C", "数学c", "数C", "math"] },
-      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 40, subject: "数学C", keywords: ["チャート", "chart"] },
-      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 25, subject: "数学C", keywords: ["チャート", "解答"] },
-      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 35, subject: "数学C", keywords: ["サクシード", "succeed"] },
-      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 20, subject: "数学C", keywords: ["サクシード", "解答"] },
-      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 30, subject: "物理", keywords: ["物理", "physics"] },
-      { id: "textbook-science", name: "理科 教科書", weight: 400, baseVal: 30, subject: "理科", keywords: ["理科", "化学", "生物", "science"] },
-      { id: "workbook-science", name: "理科 問題集", weight: 310, baseVal: 25, subject: "理科", keywords: ["問題集", "セミナー", "リード"] },
-      { id: "workbook-scienceanswer", name: "理科 問題集 解答", weight: 190, baseVal: 15, subject: "理科", keywords: ["解答"] },
-      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文", keywords: ["論理", "国語"] },
-      { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文", keywords: ["現代文", "単語", "キーワード"] },
-      { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文", keywords: ["漢字"] },
-      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "古典", keywords: ["古典", "探究", "漢文"] },
-      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "古典", keywords: ["漢文", "句形", "句法"] },
-      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古典", keywords: ["古典文法", "文法"] },
-      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古典", keywords: ["古文単語", "古文"] },
-      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語", keywords: ["vintage", "ヴィンテージ", "英語"] }
+    const YOLO_CLASSES = [
+      "Vintage",
+      "Vocabulary of Classical Japanese",
+      "chart-mathC",
+      "chart-mathCanswer",
+      "classical grammar",
+      "kanbun grammar",
+      "kanji",
+      "kotentankyu.kanbun",
+      "modern vocabulary",
+      "physics",
+      "ronrikokugo",
+      "succeed.mathC",
+      "succeed.mathC answer",
+      "textbook-mathc",
+      "textbook-science",
+      "workbook-science",
+      "workbook-scienceanswer"
     ];
 
-    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古典", "英語"];
-    let currentImageDataUrl = null;
+    const DEFAULT_BOOKS = [
+      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 30, subject: "数学C" },
+      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 40, subject: "数学C" },
+      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 25, subject: "数学C" },
+      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 35, subject: "数学C" },
+      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 20, subject: "数学C" },
+      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 30, subject: "物理" },
+      { id: "textbook-science", name: "理科 教科書", weight: 400, baseVal: 30, subject: "理科" },
+      { id: "workbook-science", name: "理科 問題集", weight: 310, baseVal: 25, subject: "理科" },
+      { id: "workbook-scienceanswer", name: "理科 問題集 解答", weight: 190, baseVal: 15, subject: "理科" },
+      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文" },
+      { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文" },
+      { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文" },
+      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "古典" },
+      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "古典" },
+      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古典" },
+      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古典" },
+      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語" }
+    ];
 
-    let state = JSON.parse(localStorage.getItem("backpack_opt_v3")) || {
+    const BOOK_NAME_MAP = DEFAULT_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: b.name }), {});
+    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古典", "英語"];
+
+    let loadedImage = null;
+    let ortSession = null;
+    let lastDetections = [];
+    let isEditMode = false;
+
+    let state = JSON.parse(localStorage.getItem("backpack_opt_v5")) || {
       fixedWeight: 4100,
       limitWeight: 6500,
       selectedSubjects: ["数学C", "物理", "現代文", "英語"],
-      inShelf: BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
-      mode: "ocr"
+      inShelf: DEFAULT_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
+      homeworkBooks: {},
+      customSpecs: {}
     };
+
+    function getBookSpec(b) {
+      const custom = state.customSpecs?.[b.id] || {};
+      return {
+        weight: custom.weight !== undefined ? custom.weight : b.weight,
+        baseVal: custom.baseVal !== undefined ? custom.baseVal : b.baseVal
+      };
+    }
 
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_opt_v3", JSON.stringify(state));
+      localStorage.setItem("backpack_opt_v5", JSON.stringify(state));
     }
 
-    function setMode(m) {
-      state.mode = m;
+    function toggleEditMode() {
+      isEditMode = !isEditMode;
+      document.getElementById("btnEditToggle").classList.toggle("active", isEditMode);
+      document.getElementById("btnEditToggle").textContent = isEditMode ? "編集を完了" : "重さ・価値を編集";
+      document.getElementById("editBanner").style.display = isEditMode ? "flex" : "none";
+      render();
+    }
+
+    function updateBookSpec(id, field, val) {
+      if (!state.customSpecs) state.customSpecs = {};
+      if (!state.customSpecs[id]) state.customSpecs[id] = {};
+      state.customSpecs[id][field] = Math.max(0, parseInt(val) || 0);
       saveState();
-      document.getElementById("tab_ocr").classList.toggle("active", m === "ocr");
-      document.getElementById("tab_manual").classList.toggle("active", m === "manual");
-      document.getElementById("panel_ocr").style.display = (m === "ocr") ? "block" : "none";
-      document.getElementById("panel_manual").style.display = (m === "manual") ? "block" : "none";
+    }
+
+    function resetBookSpecs() {
+      if (!confirm("すべての教科書の重さと価値を初期値に戻しますか？")) return;
+      state.customSpecs = {};
+      saveState();
+      render();
+    }
+
+    function toggleHomework(id) {
+      if (!state.homeworkBooks) state.homeworkBooks = {};
+      state.homeworkBooks[id] = !state.homeworkBooks[id];
+      saveState();
+      render();
     }
 
     function handleImage(e) {
@@ -219,60 +274,97 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (ev) => {
-        currentImageDataUrl = ev.target.result;
-        document.getElementById("shelfPreview").src = currentImageDataUrl;
-        document.getElementById("previewWrap").style.display = "block";
-        document.getElementById("scanStatus").textContent = "写真を読み込みました。「文字を読み取って自動チェックする」を押すか、写真を見ながらチェックしてください。";
-        document.getElementById("ocrRawText").style.display = "none";
+        const img = new Image();
+        img.onload = () => {
+          loadedImage = img;
+          lastDetections = [];
+          const canvas = document.getElementById("resultCanvas");
+          canvas.width = img.width;
+          canvas.height = img.height;
+          canvas.getContext("2d").drawImage(img, 0, 0);
+          document.getElementById("previewWrap").style.display = "block";
+          document.getElementById("scanStatus").textContent = "写真を読み込みました。「自作YOLOv8で背表紙を検出する」を押してください。";
+          document.getElementById("detTags").innerHTML = "";
+        };
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
 
-    // APIキー不要のブラウザ内OCR（Tesseract.js）
-    async function runBrowserOcr() {
-      if (!currentImageDataUrl) return alert("先に本棚の写真を撮影してください");
-      const btn = document.getElementById("btnOcrRun");
+    async function runYoloOnnx() {
+      if (!loadedImage) return alert("先に本棚の写真を撮影してください");
+      const btn = document.getElementById("btnYoloRun");
       const statusEl = document.getElementById("scanStatus");
-      const rawEl = document.getElementById("ocrRawText");
-
       btn.disabled = true;
-      statusEl.textContent = "ブラウザ内で文字を解析中（10〜20秒ほどかかります）...";
 
       try {
-        const result = await Tesseract.recognize(currentImageDataUrl, "jpn+eng", {
-          logger: m => {
-            if (m.status === "recognizing text") {
-              statusEl.textContent = `文字認識中... ${Math.round(m.progress * 100)}%`;
-            }
-          }
-        });
+        if (!ortSession) {
+          statusEl.textContent = "⏳ 自作AIモデル (best.onnx) を読み込み中...";
+          ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/";
+          ortSession = await ort.InferenceSession.create("./best.onnx", { executionProviders: ["wasm"] });
+        }
 
-        const text = (result.data.text || "").toLowerCase().replace(/\s+/g, "");
-        let matchedCount = 0;
+        statusEl.textContent = "🔍 背表紙を解析してバウンディングボックスを検出中...";
+        const inputSize = 640;
 
-        BOOKS.forEach(b => {
-          const hit = b.keywords.some(kw => text.includes(kw.toLowerCase()));
-          state.inShelf[b.id] = hit;
-          if (hit) matchedCount++;
-        });
+        const scale = Math.min(inputSize / loadedImage.width, inputSize / loadedImage.height);
+        const nw = Math.round(loadedImage.width * scale);
+        const nh = Math.round(loadedImage.height * scale);
+        const padX = Math.floor((inputSize - nw) / 2);
+        const padY = Math.floor((inputSize - nh) / 2);
 
-        saveState();
-        render();
+        const offCanvas = document.createElement("canvas");
+        offCanvas.width = inputSize;
+        offCanvas.height = inputSize;
+        const offCtx = offCanvas.getContext("2d");
+        offCtx.fillStyle = "rgb(114, 114, 114)";
+        offCtx.fillRect(0, 0, inputSize, inputSize);
+        offCtx.drawImage(loadedImage, padX, padY, nw, nh);
 
-        statusEl.textContent = `✅ OCR完了！ ${matchedCount} 冊に自動チェックを入れました（写真と見比べて不足があればタップで調整してください）。`;
-        rawEl.style.display = "block";
-        rawEl.textContent = "読み取った文字: " + (result.data.text.trim().replace(/\n+/g, " / ") || "（文字が検出されませんでした）");
-      } catch (err) {
-        statusEl.textContent = "❌ 文字認識中にエラーが起きました。「写真見比べ手動」でチェックしてください。";
-      } finally {
-        btn.disabled = false;
-      }
+        const imgData = offCtx.getImageData(0, 0, inputSize, inputSize).data;
+        const floatData = new Float32Array(3 * inputSize * inputSize);
+        for (let i = 0; i < inputSize * inputSize; i++) {
+          floatData[i] = imgData[i * 4] / 255.0;
+          floatData[inputSize * inputSize + i] = imgData[i * 4 + 1] / 255.0;
+          floatData[2 * inputSize * inputSize + i] = imgData[i * 4 + 2] / 255.0;
+        }
+
+        const tensor = new ort.Tensor("float32", floatData, [1, 3, inputSize, inputSize]);
+        const feeds = { [ortSession.inputNames[0]]: tensor };
+        const results = await ortSession.run(feeds);
+        const output = results[ortSession.outputNames[0]];
+        const data = output.data;
+        const dims = output.dims;
+
+        lastDetections = [];
+        if (dims.length === 3 && dims[2] === 6) {
+          const numDets = dims[1];
+          for (let i = 0; i < numDets; i++) {
+            const offset = i * 6;
+            const score = data[offset + 4];
+            if (score < 0.1) continue;
+            const x1 = (data[offset] - padX) / scale;
+            const y1 = (data[offset + 1] - padY) / scale;
+            const x2 = (data[offset + 2] - padX) / scale;
+            const y2 = (data[offset + 3] - padY) / scale;
+            const clsId = Math.round(data[offset + 5]);
+            const labelId = YOLO_CLASSES[clsId] || `class_${clsId}`; lastDetections.push({ x1, y1, x2, y2, score, labelId }); } }  drawBoxesAndApply(); } catch (err) { console.error(err); statusEl.textContent = "❌ エラー: best.onnx が同じフォルダにあるか確認してください（GitHub Pages等のHTTPS環境で動作します）。"; } finally { btn.disabled = false; } }  function drawBoxesAndApply() { if (!loadedImage) return; const confThresh = parseInt(document.getElementById("confSlider").value) / 100; const canvas = document.getElementById("resultCanvas"); const ctx = canvas.getContext("2d"); canvas.width = loadedImage.width; canvas.height = loadedImage.height; ctx.drawImage(loadedImage, 0, 0);  DEFAULT_BOOKS.forEach(b => state.inShelf[b.id] = false);  const valid = lastDetections.filter(d => d.score >= confThresh); const lineWidth = Math.max(3, Math.round(canvas.width / 220)); const fontSize = Math.max(16, Math.round(canvas.width / 42)); ctx.font = `bold ${fontSize}px sans-serif`;
+
+      const detectedNames = new Set();
+
+      valid.forEach(d => {
+        if (state.inShelf.hasOwnProperty(d.labelId)) {
+          state.inShelf[d.labelId] = true;
+        }
+        const jpName = BOOK_NAME_MAP[d.labelId] || d.labelId;
+        detectedNames.add(`${jpName} (${Math.round(d.score * 100)}\%)`);  ctx.strokeStyle = "#22c55e"; ctx.lineWidth = lineWidth; ctx.strokeRect(d.x1, d.y1, d.x2 - d.x1, d.y2 - d.y1);  const text = `${jpName} ${Math.round(d.score * 100)}\%`; const textWidth = ctx.measureText(text).width; const labelY = Math.max(fontSize + 6, d.y1); ctx.fillStyle = "#16a34a"; ctx.fillRect(d.x1, labelY - fontSize - 6, textWidth + 10, fontSize + 8); ctx.fillStyle = "#ffffff"; ctx.fillText(text, d.x1 + 5, labelY - 4); });  saveState(); render();  const statusEl = document.getElementById("scanStatus"); statusEl.textContent = `✅ 検出完了！ ${valid.length} 箇所のバウンディングボックスを描画し、リストに自動チェックを入れました。`;
+      document.getElementById("detTags").innerHTML = Array.from(detectedNames)
+        .map(n => `<span class="det-tag">${n}</span>`).join("");
     }
 
     function render() {
       document.getElementById("fixedWeight").value = state.fixedWeight;
       document.getElementById("limitWeight").value = state.limitWeight;
-      setMode(state.mode || "ocr");
 
       const sg = document.getElementById("scheduleGrid");
       sg.innerHTML = "";
@@ -292,114 +384,20 @@
 
       const bl = document.getElementById("bookList");
       bl.innerHTML = "";
-      BOOKS.forEach(b => {
+      DEFAULT_BOOKS.forEach(b => {
+        const spec = getBookSpec(b);
         const checked = !!state.inShelf[b.id];
+        const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
         const isSched = state.selectedSubjects.includes(b.subject);
         const warnBadge = (checked && isSched) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
         const schedBadge = isSched ? '<span class="badge badge-sched">授業あり</span>' : '';
+
         const row = document.createElement("div");
         row.className = "book-item";
-        row.innerHTML = `
-          <div class="book-info">
-            <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
-            <label for="chk_${b.id}">
-              <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
-              <div class="book-meta">${b.weight}g / 基本価値 ${b.baseVal}</div>
-            </label>
-          </div>
-        `;
-        bl.appendChild(row);
-      });
-    }
 
-    function toggleBook(id, val) {
-      state.inShelf[id] = val;
-      saveState();
-      render();
-    }
-
-    function toggleAllBooks(val) {
-      BOOKS.forEach(b => state.inShelf[b.id] = val);
-      saveState();
-      render();
-    }
-
-    function clearSchedule() {
-      state.selectedSubjects = [];
-      saveState();
-      render();
-    }
-
-    // 0-1ナップザック問題（動的計画法）
-    function optimize() {
-      saveState();
-      const capacity = Math.max(0, state.limitWeight - state.fixedWeight);
-      const inShelfBooks = BOOKS.filter(b => state.inShelf[b.id]);
-
-      const candidates = inShelfBooks.map(b => {
-        const isMust = state.selectedSubjects.includes(b.subject);
-        return {
-          ...b,
-          isMust,
-          value: b.baseVal + (isMust ? 500 : 0)
-        };
-      });
-
-      const n = candidates.length;
-      const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0));
-
-      for (let i = 0; i < n; i++) {
-        for (let w = 0; w <= capacity; w++) {
-          if (w >= candidates[i].weight) {
-            dp[i + 1][w] = Math.max(dp[i][w], dp[i][w - candidates[i].weight] + candidates[i].value);
-          } else {
-            dp[i + 1][w] = dp[i][w];
-          }
-        }
-      }
-
-      let w = capacity;
-      const take = [];
-      const leave = [];
-      for (let i = n - 1; i >= 0; i--) {
-        if (dp[i + 1][w] !== dp[i][w]) {
-          take.unshift(candidates[i]);
-          w -= candidates[i].weight;
-        } else {
-          leave.unshift(candidates[i]);
-        }
-      }
-
-      const missedMustBooks = leave.filter(b => b.isMust);
-      const alertEl = document.getElementById("forgetAlert");
-      if (missedMustBooks.length > 0) {
-        const names = missedMustBooks.map(b => b.name).join("、");
-        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業で使う場合は必ずリュックに入れてください！</div>`;
-      } else {
-        alertEl.innerHTML = "";
-      }
-
-      const booksWeight = take.reduce((sum, b) => sum + b.weight, 0);
-      const totalWeight = state.fixedWeight + booksWeight;
-
-      const totalEl = document.getElementById("totalWeightText");
-      totalEl.textContent = `${totalWeight}g / ${state.limitWeight}g`;
-      totalEl.className = "total-weight " + (totalWeight <= state.limitWeight ? "ok" : "over");
-
-      document.getElementById("takeList").innerHTML = take.length
-        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g) ${b.isMust ? '<span class="badge badge-warn">授業必須</span>' : ''}</li>`).join("")
-        : "<li>リュックに入れる本はありません</li>";
-
-      document.getElementById("leaveList").innerHTML = leave.length
-        ? leave.map(b => `<li>${b.name} (${b.weight}g)</li>`).join("")
-        : "<li>棚に置いておく本はありません</li>";
-
-      const resCard = document.getElementById("resultCard");
-      resCard.style.display = "block";
-      resCard.scrollIntoView({ behavior: "smooth" });
-    }
-
-    render();
-  </script>
-</body>
-</html>
+        const rightControl = isEditMode
+          ? `<div class="edit-inputs">
+               <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
+               <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
+             </div>`
+          : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b
