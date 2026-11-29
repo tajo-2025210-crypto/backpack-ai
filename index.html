@@ -28,7 +28,7 @@
     .weight-box label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
     .weight-box input { width: 100%; font-size: 1rem; font-weight: 700; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px; text-align: right; }
     .schedule-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .chip { padding: 8px 6px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left; line-height: 1.2; }
     .chip.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
     .chip-both { grid-column: span 2; background: #f8fafc; }
     .chip-both.active { border-color: #7c3aed; background: #f5f3ff; color: #6d28d9; }
@@ -127,14 +127,15 @@
         <select id="newBookSubject">
           <option value="数学C">数学C</option>
           <option value="物理">物理</option>
-          <option value="理科">理科</option>
+          <option value="化学">化学</option>
           <option value="現代文">現代文</option>
           <option value="古文">古文</option>
           <option value="漢文">漢文</option>
-          <option value="英語">英語</option>
+          <option value="英語コミュニケーション">英語コミュニケーション</option>
+          <option value="論理・表現">論理・表現</option>
           <option value="その他">その他</option>
         </select>
-        <input type="text" id="newBookName" placeholder="本の名前 (例: 物理重要問題集)" style="flex:1; min-width:140px;" />
+        <input type="text" id="newBookName" placeholder="本の名前 (例: 英語コミュニケーション 教科書)" style="flex:1; min-width:140px;" />
         <input type="number" id="newBookWeight" placeholder="重さ(g)" value="300" style="width:75px;" />
         <input type="number" id="newBookVal" placeholder="価値" value="30" style="width:65px;" />
         <button class="btn-small" style="background:var(--primary); color:#fff; border-color:var(--primary);" onclick="addCustomBook()">追加</button>
@@ -174,9 +175,9 @@
       { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 35, subject: "数学C" },
       { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 20, subject: "数学C" },
       { id: "physics", name: "物理 教科書", weight: 420, baseVal: 30, subject: "物理" },
-      { id: "textbook-science", name: "理科 教科書", weight: 400, baseVal: 30, subject: "理科" },
-      { id: "workbook-science", name: "理科 問題集", weight: 310, baseVal: 25, subject: "理科" },
-      { id: "workbook-scienceanswer", name: "理科 問題集 解答", weight: 190, baseVal: 15, subject: "理科" },
+      { id: "textbook-science", name: "化学 教科書", weight: 400, baseVal: 30, subject: "化学" },
+      { id: "workbook-science", name: "化学 問題集", weight: 310, baseVal: 25, subject: "化学" },
+      { id: "workbook-scienceanswer", name: "化学 問題集 解答", weight: 190, baseVal: 15, subject: "化学" },
       { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 30, subject: "現代文" },
       { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文" },
       { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文" },
@@ -185,16 +186,26 @@
       { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古文" },
       { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 30, subject: "漢文" },
       { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文" },
-      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "英語" }
+      { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 30, subject: "英語コミュニケーション" },
+      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 45, subject: "論理・表現" }
     ];
 
-    const SUBJECTS = ["数学C", "物理", "理科", "現代文", "古文", "漢文", "英語"];
+    const SUBJECTS = [
+      "数学C",
+      "物理",
+      "化学",
+      "現代文",
+      "古文",
+      "漢文",
+      "英語コミュニケーション",
+      "論理・表現"
+    ];
     let isEditMode = false;
 
-    let state = JSON.parse(localStorage.getItem("backpack_manual_v3")) || {
+    let state = JSON.parse(localStorage.getItem("backpack_manual_v4")) || {
       fixedWeight: 4100,
       limitWeight: 6500,
-      selectedSubjects: ["数学C", "物理", "現代文", "英語"],
+      selectedSubjects: ["数学C", "物理", "現代文", "英語コミュニケーション"],
       inShelf: INITIAL_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
       homeworkBooks: {},
       customSpecs: {},
@@ -216,7 +227,7 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_manual_v3", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v4", JSON.stringify(state));
     }
 
     function toggleEditMode() {
