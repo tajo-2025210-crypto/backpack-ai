@@ -61,6 +61,7 @@
     .book-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
     .badge { font-size: 0.64rem; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 4px; display: inline-block; }
     .badge-sched { background: #dbeafe; color: #1d4ed8; }
+    .badge-sched-sub { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
     .badge-warn { background: #fee2e2; color: #b91c1c; }
     .badge-test { background: #ffe4e6; color: #be123c; }
 
@@ -169,7 +170,7 @@
       <div style="font-size:0.78rem; font-weight:700; color:#334155;">＋ 新しい本・単語帳を追加</div>
       <div class="add-book-row">
         <select id="newBookSubject"></select>
-        <input type="text" id="newBookName" placeholder="本の名前 (例: ターゲット1900)" style="flex:1; min-width:140px;" />
+        <input type="text" id="newBookName" placeholder="本の名前 (例: 世界史 教科書 / 単語帳)" style="flex:1; min-width:140px;" />
         <input type="number" id="newBookWeight" placeholder="重さ(g)" value="260" style="width:75px;" />
         <input type="number" id="newBookVal" placeholder="価値" value="35" style="width:65px;" />
         <button class="btn-small btn-active" onclick="addCustomBook()">追加</button>
@@ -203,26 +204,26 @@
 
   <script>
     const INITIAL_BOOKS = [
-      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 80, subject: "数学C" },
-      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 35, subject: "数学C" },
-      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 15, subject: "数学C" },
-      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 30, subject: "数学C" },
-      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 15, subject: "数学C" },
-      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 80, subject: "物理" },
-      { id: "textbook-science", name: "化学 教科書", weight: 400, baseVal: 80, subject: "化学" },
-      { id: "workbook-science", name: "化学 問題集", weight: 310, baseVal: 25, subject: "化学" },
-      { id: "workbook-scienceanswer", name: "化学 問題集 解答", weight: 190, baseVal: 10, subject: "化学" },
-      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 80, subject: "現代文" },
-      { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文" },
-      { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文" },
-      { id: "kotentankyu.kobun", name: "古典探究 古文", weight: 320, baseVal: 80, subject: "古文" },
-      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古文" },
-      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古文" },
-      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 80, subject: "漢文" },
-      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文" },
-      { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 80, subject: "英語コミュニケーション" },
-      { id: "eng-vocab", name: "英単語帳", weight: 260, baseVal: 35, subject: "英語コミュニケーション" },
-      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 40, subject: "論理・表現" }
+      { id: "textbook-mathc", name: "数学C 教科書", weight: 380, baseVal: 80, subject: "数学C", isTextbook: true },
+      { id: "chart-mathC", name: "チャート式 数学C", weight: 650, baseVal: 35, subject: "数学C", isTextbook: false },
+      { id: "chart-mathCanswer", name: "チャート式 数学C 解答", weight: 320, baseVal: 15, subject: "数学C", isTextbook: false },
+      { id: "succeed.mathC", name: "サクシード 数学C", weight: 280, baseVal: 30, subject: "数学C", isTextbook: false },
+      { id: "succeed.mathC answer", name: "サクシード 数学C 解答", weight: 210, baseVal: 15, subject: "数学C", isTextbook: false },
+      { id: "physics", name: "物理 教科書", weight: 420, baseVal: 80, subject: "物理", isTextbook: true },
+      { id: "textbook-science", name: "化学 教科書", weight: 400, baseVal: 80, subject: "化学", isTextbook: true },
+      { id: "workbook-science", name: "化学 問題集", weight: 310, baseVal: 25, subject: "化学", isTextbook: false },
+      { id: "workbook-scienceanswer", name: "化学 問題集 解答", weight: 190, baseVal: 10, subject: "化学", isTextbook: false },
+      { id: "ronrikokugo", name: "論理国語 教科書", weight: 360, baseVal: 80, subject: "現代文", isTextbook: true },
+      { id: "modern vocabulary", name: "現代文単語帳", weight: 230, baseVal: 30, subject: "現代文", isTextbook: false },
+      { id: "kanji", name: "漢字練習帳", weight: 260, baseVal: 25, subject: "現代文", isTextbook: false },
+      { id: "kotentankyu.kobun", name: "古典探究 古文", weight: 320, baseVal: 80, subject: "古文", isTextbook: true },
+      { id: "classical grammar", name: "古典文法", weight: 240, baseVal: 25, subject: "古文", isTextbook: false },
+      { id: "Vocabulary of Classical Japanese", name: "古文単語帳", weight: 250, baseVal: 35, subject: "古文", isTextbook: false },
+      { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 80, subject: "漢文", isTextbook: true },
+      { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文", isTextbook: false },
+      { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 80, subject: "英語コミュニケーション", isTextbook: true },
+      { id: "eng-vocab", name: "英単語帳", weight: 260, baseVal: 35, subject: "英語コミュニケーション", isTextbook: false },
+      { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 40, subject: "論理・表現", isTextbook: false }
     ];
 
     const DEFAULT_SUBJECTS = [
@@ -301,9 +302,28 @@
 
     function getBookSpec(b) {
       const custom = state.customSpecs?.[b.id] || {};
+      const baseVal = custom.baseVal !== undefined ? custom.baseVal : b.baseVal;
+      // 教科書判定：明示フラグ、名前に「教科書」を含む、または基本価値70以上
+      const isTextbook = b.isTextbook !== undefined
+        ? b.isTextbook
+        : (b.name.includes("教科書") || baseVal >= 70);
       return {
         weight: custom.weight !== undefined ? custom.weight : b.weight,
-        baseVal: custom.baseVal !== undefined ? custom.baseVal : b.baseVal
+        baseVal,
+        isTextbook
+      };
+    }
+
+    function calcBookValue(b, spec, isSched, isTest, isHw) {
+      // 教科書は授業時 +500、教科書以外は授業時 +100
+      const schedBonus = isSched ? (spec.isTextbook ? 500 : 100) : 0;
+      const testBonus = isTest ? 500 : 0;
+      const hwBonus = isHw ? 200 : 0;
+      return {
+        total: spec.baseVal + schedBonus + testBonus + hwBonus,
+        schedBonus,
+        testBonus,
+        hwBonus
       };
     }
 
@@ -434,9 +454,10 @@
       const baseVal = Math.max(0, parseInt(document.getElementById("newBookVal").value) || 35);
       if (!name) return alert("本の名前を入力してください");
 
+      const isTextbook = name.includes("教科書") || baseVal >= 70;
       const id = "custom_" + Date.now();
       if (!state.addedBooks) state.addedBooks = [];
-      state.addedBooks.push({ id, name, weight, baseVal, subject, isCustom: true });
+      state.addedBooks.push({ id, name, weight, baseVal, subject, isTextbook, isCustom: true });
       state.inShelf[id] = true;
       document.getElementById("newBookName").value = "";
       saveState();
@@ -623,13 +644,18 @@
             ? presetTestList.includes(b.id)
             : !!(state.testBooks && state.testBooks[b.id]);
           const isSched = state.selectedSubjects.includes(b.subject);
-          const isMustAny = isSched || isTest;
 
-          // 現在の合計価値を計算して表示
-          const currentVal = spec.baseVal + (isSched ? 500 : 0) + (isTest ? 500 : 0) + (isHw ? 200 : 0);
+          // 必須扱い（忘れ物アラート対象）は「授業がある日の教科書」または「テスト指定教材」
+          const isMustAny = (isSched && spec.isTextbook) || isTest;
+
+          const valInfo = calcBookValue(b, spec, isSched, isTest, isHw);
 
           const warnBadge = (checked && isMustAny) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
-          const schedBadge = isSched ? '<span class="badge badge-sched">授業(+500)</span>' : '';
+          const schedBadge = isSched
+            ? (spec.isTextbook
+                ? '<span class="badge badge-sched">授業(+500)</span>'
+                : '<span class="badge badge-sched-sub">授業(+100)</span>')
+            : '';
           const testBadge = isTest ? '<span class="badge badge-test">テスト(+500)</span>' : '';
 
           const row = document.createElement("div");
@@ -657,7 +683,7 @@
               <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
               <div>
                 <div class="book-name">${b.name}${schedBadge}${testBadge}${warnBadge}</div>
-                <div class="book-meta">${spec.weight}g / 価値 ${currentVal}（基本${spec.baseVal}）</div>
+                <div class="book-meta">${spec.weight}g / 価値 ${valInfo.total}（基本${spec.baseVal}）</div>
               </div>
             </label>
             ${rightControl}
@@ -700,19 +726,21 @@
         const spec = getBookSpec(b);
         const isSched = state.selectedSubjects.includes(b.subject);
         const isTest = !!(state.testBooks && state.testBooks[b.id]);
-        const isMust = isSched || isTest;
         const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
-        // 授業(+500)とテスト(+500)を独立加算
-        const totalValue = spec.baseVal + (isSched ? 500 : 0) + (isTest ? 500 : 0) + (isHw ? 200 : 0);
+        const isMust = (isSched && spec.isTextbook) || isTest;
+        const valInfo = calcBookValue(b, spec, isSched, isTest, isHw);
+
         return {
           ...b,
           weight: spec.weight,
           baseVal: spec.baseVal,
+          isTextbook: spec.isTextbook,
           isSched,
           isTest,
           isMust,
           isHw,
-          value: totalValue
+          schedBonus: valInfo.schedBonus,
+          value: valInfo.total
         };
       });
 
@@ -771,7 +799,12 @@
         remain >= 0 ? `目標上限まで あと ${remain}g 余裕があります` : `目標上限を ${Math.abs(remain)}g オーバーしています`;
 
       document.getElementById("takeList").innerHTML = take.length
-        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g / 価値${b.value}) ${b.isTest ? '<span class="badge badge-test">テスト(+500)</span>' : ''}${b.isSched ? '<span class="badge badge-warn">授業(+500)</span>' : ''}${b.isHw ? '<span class="badge badge-sched">宿題(+200)</span>' : ''}</li>`).join("")
+        ? take.map(b => {
+            const schedTag = b.isSched
+              ? (b.isTextbook ? '<span class="badge badge-warn">授業(+500)</span>' : '<span class="badge badge-sched-sub">授業(+100)</span>')
+              : '';
+            return `<li><b>${b.name}</b> (${b.weight}g / 価値${b.value}) ${b.isTest ? '<span class="badge badge-test">テスト(+500)</span>' : ''}${schedTag}${b.isHw ? '<span class="badge badge-sched">宿題(+200)</span>' : ''}</li>`;
+          }).join("")
         : "<li>リュックに入れる本はありません</li>";
 
       document.getElementById("leaveList").innerHTML = leave.length
