@@ -15,6 +15,7 @@
       --leave: #ea580c;
       --danger: #dc2626;
       --star: #eab308;
+      --test: #e11d48;
     }
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); padding-bottom: 95px; }
@@ -52,22 +53,26 @@
     /* 本リスト・編集UI */
     .subject-group-header { font-size: 0.76rem; font-weight: 700; color: #475569; background: #f1f5f9; padding: 4px 8px; border-radius: 6px; margin: 10px 0 4px; }
     .subject-group-header:first-child { margin-top: 0; }
-    .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+    .book-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 6px; }
     .book-item:last-child { border-bottom: none; }
-    .book-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+    .book-info { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
     .book-info input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
-    .book-name { font-size: 0.9rem; font-weight: 600; line-height: 1.3; }
-    .book-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
-    .badge { font-size: 0.66rem; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 4px; display: inline-block; }
+    .book-name { font-size: 0.88rem; font-weight: 600; line-height: 1.3; }
+    .book-meta { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .badge { font-size: 0.64rem; padding: 2px 5px; border-radius: 4px; font-weight: 700; margin-left: 4px; display: inline-block; }
     .badge-sched { background: #dbeafe; color: #1d4ed8; }
     .badge-warn { background: #fee2e2; color: #b91c1c; }
+    .badge-test { background: #ffe4e6; color: #be123c; }
 
-    .star-btn { padding: 6px 9px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.74rem; font-weight: 700; color: var(--muted); cursor: pointer; flex-shrink: 0; }
-    .star-btn.active { border-color: var(--star); background: #fefce8; color: #a16207; }
+    .book-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .flag-btn { padding: 5px 7px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 0.7rem; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .flag-btn.star-active { border-color: var(--star); background: #fefce8; color: #a16207; }
+    .flag-btn.test-active { border-color: var(--test); background: #fff1f2; color: #be123c; }
+    .flag-btn.test-preset-active { border-color: #d97706; background: #fef3c7; color: #92400e; }
 
     .edit-inputs { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .edit-inputs label { font-size: 0.68rem; color: var(--muted); display: flex; flex-direction: column; align-items: flex-end; }
-    .edit-inputs input { width: 58px; padding: 4px; font-size: 0.82rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
+    .edit-inputs input { width: 56px; padding: 4px; font-size: 0.8rem; font-weight: 700; border: 1.5px solid var(--primary); border-radius: 6px; text-align: right; background: #eff6ff; }
     .btn-del { padding: 4px 7px; border-radius: 6px; border: 1px solid #fca5a5; background: #fef2f2; color: #dc2626; font-size: 0.72rem; font-weight: 700; cursor: pointer; margin-top: 12px; }
 
     .edit-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; font-size: 0.76rem; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; display: none; justify-content: space-between; align-items: center; }
@@ -124,18 +129,15 @@
       </div>
     </div>
 
-    <!-- 曜日プリセット選択バー -->
     <div class="day-bar" id="dayBar"></div>
 
-    <!-- 時間割登録モード中の案内 -->
     <div class="timetable-banner" id="timetableBanner">
-      <span id="timetableBannerText">📅 曜日を選んで基本時間割を登録してください</span>
+      <span id="timetableBannerText">📅 曜日を選んで基本時間割＆定期テストを登録してください</span>
       <button class="btn-small btn-warn-active" onclick="toggleTimetableEdit()">登録完了</button>
     </div>
 
-    <!-- 時間割変更中（手動上書き中）の通知＆復元ボタン -->
     <div class="modified-note" id="modifiedNote">
-      <span id="modifiedNoteText">⚡ 時間割変更中（基本時間割は保持されています）</span>
+      <span id="modifiedNoteText">⚡ 時間割・テスト予定を変更中（基本設定は保持済）</span>
       <button class="btn-small" onclick="restoreDayPreset()">基本に戻す</button>
     </div>
 
@@ -147,10 +149,10 @@
     <div class="schedule-grid" id="scheduleGrid"></div>
   </div>
 
-  <!-- 3. 本棚にある本チェック＆重さ・価値編集 -->
+  <!-- 3. 本棚にある本チェック＆単語テスト・宿題・重さ編集 -->
   <div class="card">
     <div class="section-title">
-      <span>③ 今「本棚」にある本をチェック</span>
+      <span>③ 今「本棚」にある本・単語テスト</span>
       <div style="display:flex; gap:4px;">
         <button class="btn-small" id="btnEditToggle" onclick="toggleEditMode()">重さ・追加編集</button>
         <button class="btn-small" onclick="toggleAllBooks(true)">全選択</button>
@@ -164,12 +166,12 @@
     </div>
 
     <div class="add-book-box" id="addBookBox">
-      <div style="font-size:0.78rem; font-weight:700; color:#334155;">＋ 新しい本・教材を追加</div>
+      <div style="font-size:0.78rem; font-weight:700; color:#334155;">＋ 新しい本・単語帳を追加</div>
       <div class="add-book-row">
         <select id="newBookSubject"></select>
-        <input type="text" id="newBookName" placeholder="本の名前 (例: 世界史 教科書)" style="flex:1; min-width:140px;" />
-        <input type="number" id="newBookWeight" placeholder="重さ(g)" value="300" style="width:75px;" />
-        <input type="number" id="newBookVal" placeholder="価値" value="80" style="width:65px;" />
+        <input type="text" id="newBookName" placeholder="本の名前 (例: ターゲット1900)" style="flex:1; min-width:140px;" />
+        <input type="number" id="newBookWeight" placeholder="重さ(g)" value="260" style="width:75px;" />
+        <input type="number" id="newBookVal" placeholder="価値" value="35" style="width:65px;" />
         <button class="btn-small btn-active" onclick="addCustomBook()">追加</button>
       </div>
     </div>
@@ -219,6 +221,7 @@
       { id: "kotentankyu.kanbun", name: "古典探究 漢文", weight: 310, baseVal: 80, subject: "漢文" },
       { id: "kanbun grammar", name: "漢文句形ドリル", weight: 220, baseVal: 25, subject: "漢文" },
       { id: "eng-comm-textbook", name: "英語コミュニケーション 教科書", weight: 350, baseVal: 80, subject: "英語コミュニケーション" },
+      { id: "eng-vocab", name: "英単語帳", weight: 260, baseVal: 35, subject: "英語コミュニケーション" },
       { id: "Vintage", name: "英語 Vintage", weight: 580, baseVal: 40, subject: "論理・表現" }
     ];
 
@@ -237,7 +240,7 @@
 
     function getTomorrowDayLabel() {
       const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const map = ["月", "月", "火", "水", "木", "金", "土"]; // 日曜の翌日は月曜
+      const map = ["月", "月", "火", "水", "木", "金", "土"];
       return map[tomorrow.getDay()];
     }
 
@@ -245,7 +248,7 @@
     let isAddSubjectOpen = false;
     let isTimetableEditMode = false;
 
-    const savedRaw = localStorage.getItem("backpack_manual_v7");
+    const savedRaw = localStorage.getItem("backpack_manual_v8");
     let state = savedRaw ? JSON.parse(savedRaw) : {
       fixedWeight: 4100,
       limitWeight: 6500,
@@ -258,7 +261,16 @@
         "金": ["数学C", "古文", "漢文", "英語コミュニケーション"],
         "土": []
       },
+      dayTestBooks: {
+        "月": [],
+        "火": [],
+        "水": [],
+        "木": [],
+        "金": [],
+        "土": []
+      },
       selectedSubjects: null,
+      testBooks: null,
       customSubjects: [],
       inShelf: INITIAL_BOOKS.reduce((acc, b) => ({ ...acc, [b.id]: true }), {}),
       homeworkBooks: {},
@@ -266,11 +278,17 @@
       addedBooks: []
     };
 
-    // 初回起動時は明日の曜日の時間割を自動セット
+    if (!state.dayTestBooks) {
+      state.dayTestBooks = { "月": [], "火": [], "水": [], "木": [], "金": [], "土": [] };
+    }
     if (!state.selectedSubjects) {
       const d = getTomorrowDayLabel();
       state.selectedDay = d;
       state.selectedSubjects = [...(state.timetables[d] || [])];
+    }
+    if (!state.testBooks) {
+      const d = state.selectedDay || getTomorrowDayLabel();
+      state.testBooks = (state.dayTestBooks[d] || []).reduce((acc, id) => ({ ...acc, [id]: true }), {});
     }
 
     function getAllSubjects() {
@@ -292,14 +310,19 @@
     function saveState() {
       state.fixedWeight = parseInt(document.getElementById("fixedWeight").value) || 0;
       state.limitWeight = parseInt(document.getElementById("limitWeight").value) || 0;
-      localStorage.setItem("backpack_manual_v7", JSON.stringify(state));
+      localStorage.setItem("backpack_manual_v8", JSON.stringify(state));
+    }
+
+    function applyDayPreset(day) {
+      state.selectedSubjects = [...(state.timetables[day] || [])];
+      const presetTests = state.dayTestBooks[day] || [];
+      state.testBooks = presetTests.reduce((acc, id) => ({ ...acc, [id]: true }), {});
     }
 
     function selectDay(day) {
       state.selectedDay = day;
       if (!isTimetableEditMode) {
-        // 通常モード：基本時間割を「明日の選択」に読み込み（時間割変更もリセット）
-        state.selectedSubjects = [...(state.timetables[day] || [])];
+        applyDayPreset(day);
       }
       saveState();
       render();
@@ -307,7 +330,7 @@
 
     function restoreDayPreset() {
       if (!state.selectedDay) return;
-      state.selectedSubjects = [...(state.timetables[state.selectedDay] || [])];
+      applyDayPreset(state.selectedDay);
       saveState();
       render();
     }
@@ -318,8 +341,7 @@
         state.selectedDay = "月";
       }
       if (!isTimetableEditMode && state.selectedDay) {
-        // 登録完了時に今選んだ曜日の時間割を明日用にも反映
-        state.selectedSubjects = [...(state.timetables[state.selectedDay] || [])];
+        applyDayPreset(state.selectedDay);
       }
       saveState();
       render();
@@ -327,10 +349,17 @@
 
     function isModifiedFromPreset() {
       if (!state.selectedDay || isTimetableEditMode) return false;
-      const preset = [...(state.timetables[state.selectedDay] || [])].sort();
-      const current = [...state.selectedSubjects].sort();
-      if (preset.length !== current.length) return true;
-      return preset.some((val, idx) => val !== current[idx]);
+      const presetSub = [...(state.timetables[state.selectedDay] || [])].sort();
+      const currentSub = [...state.selectedSubjects].sort();
+      if (presetSub.length !== currentSub.length || presetSub.some((v, i) => v !== currentSub[i])) {
+        return true;
+      }
+      const presetTests = [...(state.dayTestBooks[state.selectedDay] || [])].sort();
+      const currentTests = Object.keys(state.testBooks || {}).filter(id => state.testBooks[id]).sort();
+      if (presetTests.length !== currentTests.length || presetTests.some((v, i) => v !== currentTests[i])) {
+        return true;
+      }
+      return false;
     }
 
     function toggleAddSubjectBox() {
@@ -402,7 +431,7 @@
       const subject = document.getElementById("newBookSubject").value;
       const name = document.getElementById("newBookName").value.trim();
       const weight = Math.max(0, parseInt(document.getElementById("newBookWeight").value) || 0);
-      const baseVal = Math.max(0, parseInt(document.getElementById("newBookVal").value) || 30);
+      const baseVal = Math.max(0, parseInt(document.getElementById("newBookVal").value) || 35);
       if (!name) return alert("本の名前を入力してください");
 
       const id = "custom_" + Date.now();
@@ -417,6 +446,12 @@
     function deleteCustomBook(id) {
       state.addedBooks = (state.addedBooks || []).filter(b => b.id !== id);
       delete state.inShelf[id];
+      delete state.testBooks[id];
+      DAYS.forEach(d => {
+        if (state.dayTestBooks[d]) {
+          state.dayTestBooks[d] = state.dayTestBooks[d].filter(x => x !== id);
+        }
+      });
       saveState();
       render();
     }
@@ -431,6 +466,20 @@
     function toggleHomework(id) {
       if (!state.homeworkBooks) state.homeworkBooks = {};
       state.homeworkBooks[id] = !state.homeworkBooks[id];
+      saveState();
+      render();
+    }
+
+    function toggleTestBook(id) {
+      if (isTimetableEditMode && state.selectedDay) {
+        const list = state.dayTestBooks[state.selectedDay] || [];
+        state.dayTestBooks[state.selectedDay] = list.includes(id)
+          ? list.filter(x => x !== id)
+          : [...list, id];
+      } else {
+        if (!state.testBooks) state.testBooks = {};
+        state.testBooks[id] = !state.testBooks[id];
+      }
       saveState();
       render();
     }
@@ -460,7 +509,7 @@
       ttBanner.style.display = isTimetableEditMode ? "flex" : "none";
       if (isTimetableEditMode) {
         document.getElementById("timetableBannerText").textContent =
-          `📅【${state.selectedDay}曜】の基本時間割を編集中（下の科目をタップ）`;
+          `📅【${state.selectedDay}曜】の基本時間割＆毎週の単語テストを編集中`;
       }
 
       // 時間割変更（上書き）通知
@@ -469,13 +518,12 @@
       modNote.style.display = modified ? "flex" : "none";
       if (modified) {
         document.getElementById("modifiedNoteText").textContent =
-          `⚡ ${state.selectedDay}曜の時間割を変更中（元の時間割は保存済）`;
+          `⚡ ${state.selectedDay}曜の時間割・テストを変更中（基本設定は保持済）`;
       }
 
       const allSubjects = getAllSubjects();
       const customSet = new Set(state.customSubjects || []);
 
-      // 編集対象リスト（通常時は明日の選択、登録モード時はその曜日の基本時間割）
       const targetList = isTimetableEditMode
         ? (state.timetables[state.selectedDay] || [])
         : state.selectedSubjects;
@@ -554,6 +602,9 @@
       bl.innerHTML = "";
       const allBooks = getAllBooks();
       const groupOrder = [...allSubjects, "その他"];
+      const presetTestList = isTimetableEditMode && state.selectedDay
+        ? (state.dayTestBooks[state.selectedDay] || [])
+        : [];
 
       groupOrder.forEach(subj => {
         const booksInSubj = allBooks.filter(b => b.subject === subj);
@@ -568,26 +619,41 @@
           const spec = getBookSpec(b);
           const checked = !!state.inShelf[b.id];
           const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
+          const isTest = isTimetableEditMode
+            ? presetTestList.includes(b.id)
+            : !!(state.testBooks && state.testBooks[b.id]);
           const isSched = state.selectedSubjects.includes(b.subject);
-          const warnBadge = (checked && isSched) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
+          const isMustAny = isSched || isTest;
+
+          const warnBadge = (checked && isMustAny) ? '<span class="badge badge-warn">棚にあり！</span>' : '';
           const schedBadge = isSched ? '<span class="badge badge-sched">授業あり</span>' : '';
+          const testBadge = isTest ? '<span class="badge badge-test">単語テスト</span>' : '';
 
           const row = document.createElement("div");
           row.className = "book-item";
 
-          const rightControl = isEditMode
-            ? `<div class="edit-inputs">
-                 <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
-                 <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
-                 ${b.isCustom ? `<button class="btn-del" onclick="deleteCustomBook('${b.id}')">削除</button>` : ''}
-               </div>`
-            : `<button class="star-btn ${isHw ? 'active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>`;
+          let rightControl;
+          if (isEditMode) {
+            rightControl = `<div class="edit-inputs">
+              <label>重さ(g)<input type="number" value="${spec.weight}" step="5" onchange="updateBookSpec('${b.id}', 'weight', this.value)"></label>
+              <label>価値<input type="number" value="${spec.baseVal}" step="5" onchange="updateBookSpec('${b.id}', 'baseVal', this.value)"></label>
+              ${b.isCustom ? `<button class="btn-del" onclick="deleteCustomBook('${b.id}')">削除</button>` : ''}
+            </div>`;
+          } else {
+            const testBtnClass = isTest
+              ? (isTimetableEditMode ? 'test-preset-active' : 'test-active')
+              : '';
+            rightControl = `<div class="book-actions">
+              <button class="flag-btn ${testBtnClass}" onclick="toggleTestBook('${b.id}')">${isTest ? '📝 テスト' : 'テスト'}</button>
+              <button class="flag-btn ${isHw ? 'star-active' : ''}" onclick="toggleHomework('${b.id}')">${isHw ? '★ 宿題' : '☆ 宿題'}</button>
+            </div>`;
+          }
 
           row.innerHTML = `
             <label class="book-info" for="chk_${b.id}">
               <input type="checkbox" id="chk_${b.id}" ${checked ? "checked" : ""} onchange="toggleBook('${b.id}', this.checked)">
               <div>
-                <div class="book-name">${b.name}${schedBadge}${warnBadge}</div>
+                <div class="book-name">${b.name}${schedBadge}${testBadge}${warnBadge}</div>
                 <div class="book-meta">${spec.weight}g / 基本価値 ${spec.baseVal}</div>
               </div>
             </label>
@@ -613,8 +679,10 @@
     function clearSchedule() {
       if (isTimetableEditMode && state.selectedDay) {
         state.timetables[state.selectedDay] = [];
+        state.dayTestBooks[state.selectedDay] = [];
       } else {
         state.selectedSubjects = [];
+        state.testBooks = {};
       }
       saveState();
       render();
@@ -627,12 +695,16 @@
 
       const candidates = inShelfBooks.map(b => {
         const spec = getBookSpec(b);
-        const isMust = state.selectedSubjects.includes(b.subject);
+        const isSched = state.selectedSubjects.includes(b.subject);
+        const isTest = !!(state.testBooks && state.testBooks[b.id]);
+        const isMust = isSched || isTest;
         const isHw = !!(state.homeworkBooks && state.homeworkBooks[b.id]);
         return {
           ...b,
           weight: spec.weight,
           baseVal: spec.baseVal,
+          isSched,
+          isTest,
           isMust,
           isHw,
           value: spec.baseVal + (isMust ? 500 : 0) + (isHw ? 200 : 0)
@@ -676,8 +748,8 @@
       const missedMustBooks = leave.filter(b => b.isMust);
       const alertEl = document.getElementById("forgetAlert");
       if (missedMustBooks.length > 0) {
-        const names = missedMustBooks.map(b => b.name).join("、");
-        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業で使う場合は必ずリュックに入れてください！</div>`;
+        const names = missedMustBooks.map(b => `${b.name}${b.isTest ? '（テスト）' : ''}`).join("、");
+        alertEl.innerHTML = `<div class="alert-box">🚨 忘れ物注意：目標重量(${state.limitWeight}g)を超えるため「${names}」が置き勉判定になりました。授業やテストで使う場合は必ずリュックに入れてください！</div>`;
       } else {
         alertEl.innerHTML = "";
       }
@@ -694,7 +766,7 @@
         remain >= 0 ? `目標上限まで あと ${remain}g 余裕があります` : `目標上限を ${Math.abs(remain)}g オーバーしています`;
 
       document.getElementById("takeList").innerHTML = take.length
-        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g) ${b.isMust ? '<span class="badge badge-warn">授業必須</span>' : ''}${b.isHw ? '<span class="badge badge-sched">宿題</span>' : ''}</li>`).join("")
+        ? take.map(b => `<li><b>${b.name}</b> (${b.weight}g) ${b.isTest ? '<span class="badge badge-test">テスト必須</span>' : ''}${b.isSched ? '<span class="badge badge-warn">授業必須</span>' : ''}${b.isHw ? '<span class="badge badge-sched">宿題</span>' : ''}</li>`).join("")
         : "<li>リュックに入れる本はありません</li>";
 
       document.getElementById("leaveList").innerHTML = leave.length
